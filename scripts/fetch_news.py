@@ -24,8 +24,8 @@ FEEDS = {
     ],
     "sci": [
         # «В мире науки» (sciam.ru). Если адрес ленты не подойдёт, лента ищется на главной странице.
-        ("В мире науки", "https://www.sciam.ru/rss"),
-        ("В мире науки", "https://www.sciam.ru/"),
+        ("В мире науки", "https://sciam.ru/rss"),
+        ("В мире науки", "https://sciam.ru/"),
     ],
     "tech": [
         ("Хабр", "https://habr.com/ru/rss/news/?fl=ru"),
