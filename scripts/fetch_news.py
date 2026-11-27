@@ -19,8 +19,6 @@ FEEDS = {
     "spb": [
         ("Фонтанка", "https://www.fontanka.ru/rss-feeds/rss.xml"),
         ("Фонтанка", "https://www.fontanka.ru/fontanka.rss"),
-        ("Деловой Петербург", "https://www.dp.ru/rss"),
-        ("Петербургский дневник", "https://spbdnevnik.ru/rss"),
         ("АиФ Петербург", "https://spb.aif.ru/rss/all.php"),
     ],
     "tech": [
