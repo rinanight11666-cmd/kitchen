@@ -242,7 +242,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v18 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v19 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -408,24 +408,37 @@ window.onerror = function (msg, url, line) {
   };
 
   /* ---------- Звук ---------- */
-  var ctx = null, beepTimer = null;
-  // iOS 6 знает только старые названия методов Web Audio
-  function mkGain() { return ctx.createGain ? ctx.createGain() : ctx.createGainNode(); }
-  function oStart(o, t) { if (o.start) { o.start(t); } else { o.noteOn(t); } }
-  function oStop(o, t) { if (o.stop) { o.stop(t); } else { o.noteOff(t); } }
-  var speechReady = false;
-  // iOS разрешает звук только внутри обработчика касания, причём в iOS 9 — именно при ОТПУСКАНИИ пальца
-  // (touchend), а не при нажатии. Поэтому при каждом отпускании проигрываем беззвучный звук — это дёшево
-  // и гарантирует, что звук разблокирован, когда сработает таймер.
+  // Писк — обычный звуковой файл (WAV), который собирается здесь же, в коде, и играет через элемент <audio>.
+  // Раньше был Web Audio, но в iOS 9 он может навсегда замолчать после другого звука (например, подкаста).
+  var beepTimer = null, sfx = null, sfxUnlocked = false, speechReady = false;
+  function makeBeepWav() {
+    var rate = 22050, notes = [660, 880, 1100], noteLen = Math.floor(rate * 0.14), gap = Math.floor(rate * 0.03);
+    var n = notes.length * (noteLen + gap), bytes = [], i, k;
+    function u32(v) { bytes.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255); }
+    function u16(v) { bytes.push(v & 255, (v >> 8) & 255); }
+    function str(t) { for (var j = 0; j < t.length; j++) { bytes.push(t.charCodeAt(j)); } }
+    str('RIFF'); u32(36 + n); str('WAVE'); str('fmt '); u32(16); u16(1); u16(1); u32(rate); u32(rate); u16(1); u16(8);
+    str('data'); u32(n);
+    for (k = 0; k < notes.length; k++) {
+      var period = rate / notes[k];
+      for (i = 0; i < noteLen; i++) {
+        var env = Math.min(1, i / 200, (noteLen - i) / 400);          // мягкие края, без щелчков
+        bytes.push(128 + Math.round(((i % period) < period / 2 ? 1 : -1) * 70 * env)); // «квадратная» волна
+      }
+      for (i = 0; i < gap; i++) { bytes.push(128); }
+    }
+    var bin = '';
+    for (i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
+  try { sfx = document.createElement('audio'); sfx.src = makeBeepWav(); sfx.preload = 'auto'; } catch (e) { sfx = null; }
+  // iOS даёт элементу <audio> играть сам по себе (например, когда сработал таймер) только если он уже
+  // хоть раз запускался по касанию. Поэтому при отпускании пальца запускаем и сразу останавливаем писк.
   window.unlockAudio = function () {
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (AC && !ctx) { ctx = new AC(); }
-      if (ctx) {
-        if (ctx.resume) { ctx.resume(); }
-        var buf = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
-        src.buffer = buf; src.connect(ctx.destination);
-        oStart(src, 0);
+      if (sfx && !sfxUnlocked) {
+        var pr = sfx.play(); if (pr && pr['catch']) { pr['catch'](function () {}); }
+        sfx.pause(); sfx.currentTime = 0; sfxUnlocked = true;
       }
     } catch (e) {}
     // Синтез речи тоже нужно «разбудить» касанием — один раз, беззвучной фразой
@@ -438,23 +451,12 @@ window.onerror = function (msg, url, line) {
   };
   document.addEventListener('touchend', function () { window.unlockAudio(); }, false);
   document.addEventListener('click', function () { window.unlockAudio(); }, false);
-  window.testSound = function () { window.unlockAudio(); beep(); setTimeout(function () { speak('Внимание, капитан!'); }, 600); };
-  // Сигнал «бортового компьютера»: восходящее арпеджио
+  // Кнопка проверки: писк и голос запускаются прямо по касанию (так iOS точно разрешит)
+  window.testSound = function () { window.unlockAudio(); beep(); speak('Внимание, капитан!'); };
   function beep() {
-    if (!ctx) { return; }
-    try {
-      var t = ctx.currentTime, notes = [660, 880, 1100], i;
-      for (i = 0; i < notes.length; i++) {
-        var o = ctx.createOscillator(), g = mkGain(), st = t + i * 0.16;
-        try { o.type = 'square'; } catch (e) { o.type = 1; }
-        o.frequency.value = notes[i];
-        g.gain.setValueAtTime(0.0001, st);
-        g.gain.linearRampToValueAtTime(0.25, st + 0.02);
-        g.gain.linearRampToValueAtTime(0.0001, st + 0.14);
-        o.connect(g); g.connect(ctx.destination);
-        oStart(o, st); oStop(o, st + 0.15);
-      }
-    } catch (e) {}
+    if (!sfx) { return; }
+    try { sfx.currentTime = 0; } catch (e) {}
+    try { var pr = sfx.play(); if (pr && pr['catch']) { pr['catch'](function () {}); } } catch (e) {}
   }
   function speak(text) {
     try {
