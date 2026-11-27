@@ -235,7 +235,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v10 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v11 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -264,7 +264,7 @@
       <div>
         <button onclick="addTimer(1)">1 мин</button><button onclick="addTimer(3)">3</button><button onclick="addTimer(5)">5</button><button onclick="addTimer(10)">10</button><button onclick="addTimer(15)">15</button><button onclick="addTimer(20)">20</button><button onclick="addTimer(30)">30</button><button onclick="addTimer(60)">1 час</button>
       </div>
-      <button class="primary" onclick="openCustom()">Свой таймер…</button>
+      <button class="primary" onclick="openCustom()">Свой таймер…</button><button onclick="testSound()">🔊 Проверить звук</button>
       <div id="timerList" style="margin-top:10px"></div>
     </div>
 
@@ -399,20 +399,32 @@ window.onerror = function (msg, url, line) {
   function mkGain() { return ctx.createGain ? ctx.createGain() : ctx.createGainNode(); }
   function oStart(o, t) { if (o.start) { o.start(t); } else { o.noteOn(t); } }
   function oStop(o, t) { if (o.stop) { o.stop(t); } else { o.noteOff(t); } }
+  var speechReady = false;
+  // iOS разрешает звук только внутри обработчика касания, причём в iOS 9 — именно при ОТПУСКАНИИ пальца
+  // (touchend), а не при нажатии. Поэтому при каждом отпускании проигрываем беззвучный звук — это дёшево
+  // и гарантирует, что звук разблокирован, когда сработает таймер.
   window.unlockAudio = function () {
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (AC && !ctx) { ctx = new AC(); }
       if (ctx) {
-        var o = ctx.createOscillator(), g = mkGain();
-        g.gain.value = 0; o.connect(g); g.connect(ctx.destination);
-        oStart(o, 0); oStop(o, ctx.currentTime + 0.05);
+        if (ctx.resume) { ctx.resume(); }
+        var buf = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+        src.buffer = buf; src.connect(ctx.destination);
+        oStart(src, 0);
+      }
+    } catch (e) {}
+    // Синтез речи тоже нужно «разбудить» касанием — один раз, беззвучной фразой
+    try {
+      if (!speechReady && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        var u = new SpeechSynthesisUtterance(' '); u.volume = 0;
+        window.speechSynthesis.speak(u); speechReady = true;
       }
     } catch (e) {}
   };
-  // iOS разрешает звук только после касания: включаем его при первом любом касании экрана
-  document.addEventListener('touchstart', function () { if (!ctx) { window.unlockAudio(); } }, false);
-  document.addEventListener('click', function () { if (!ctx) { window.unlockAudio(); } }, false);
+  document.addEventListener('touchend', function () { window.unlockAudio(); }, false);
+  document.addEventListener('click', function () { window.unlockAudio(); }, false);
+  window.testSound = function () { window.unlockAudio(); beep(); speak('Проверка звука'); };
   // Сигнал «бортового компьютера»: восходящее арпеджио
   function beep() {
     if (!ctx) { return; }
