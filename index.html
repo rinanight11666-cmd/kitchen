@@ -246,7 +246,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v13 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v14 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -917,8 +917,9 @@ window.onerror = function (msg, url, line) {
   /* ---------- Аудиокниги (LibriVox, общественное достояние; каталог — audiobooks.json) ---------- */
   var books = load('kt_books', null), bookState = load('kt_bookstate', null), curBook = null, curCh = 0, pendingSeek = 0;
   var audio = $('audio');
-  // Сначала подкасты с фантастикой, потом книги LibriVox
-  function allBooks() { return books ? (books.pods || []).concat(books.books || []) : []; }
+  // Подкасты по разделам: сначала фантастика, потом ужасы; дальше книги LibriVox
+  function sortPods(p) { var a = [], h = [], k; for (k = 0; k < p.length; k++) { if (p[k].g === 'horror') { h.push(p[k]); } else { a.push(p[k]); } } return a.concat(h); }
+  function allBooks() { return books ? sortPods(books.pods || []).concat(books.books || []) : []; }
   function findBook(id) {
     var list = allBooks(), k;
     for (k = 0; k < list.length; k++) { if (list[k].id === id) { return list[k]; } }
@@ -963,8 +964,10 @@ window.onerror = function (msg, url, line) {
       }
     } else {
       if (!list.length) { html = '<div class="empty">&gt; каталог аудиокниг загружается_</div>'; }
-      else { html = '<div class="empty">&gt; фантастика: подкасты «Модель для сборки» и StoryCast_</div>'; }
+      var GENRE = { scifi: 'ФАНТАСТИКА', horror: 'УЖАСЫ' }, lastG = '';
       for (k = 0; k < list.length; k++) {
+        var g = list[k].g || 'scifi';
+        if (g !== lastG) { html += '<h2>' + (GENRE[g] || g) + '</h2>'; lastG = g; } // заголовок раздела
         html += '<div class="book' + (curBook === list[k].id ? ' cur' : '') + '" onclick="openBook(\'' + esc(list[k].id) + '\')">' +
           '<div class="bt">' + esc(list[k].t) + '</div><div class="ba">' + esc(list[k].a) + ' · ' + list[k].ch.length + ' ' + (list[k].pod ? plural(list[k].ch.length, 'выпуск', 'выпуска', 'выпусков') : plural(list[k].ch.length, 'глава', 'главы', 'глав')) + '</div></div>';
       }

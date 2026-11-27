@@ -66,27 +66,37 @@ def chapters(identifier):
 SCIFI = re.compile(r"science.?fiction|sci-?fi|фантаст|utopia|утопи", re.I)
 
 # Подкасты с фантастикой: ищем в каталоге Apple Podcasts, он отдаёт официальный адрес RSS-ленты
-PODCAST_LOOKUP_IDS = ["1877655178", "1566778856"]
-PODCAST_TERMS = ["Модель для сборки", "Архив Вечности StoryCast", "StoryCast Вне Времени",
-                 "StoryCast Сила Безмолвия", "StoryCast Обретённые Миры"]
-# Берём только проекты с понятным происхождением записей (сами студии/чтецы), а не случайные перезаливы
-ALLOWED = re.compile(r"storycast|модель для сборки|mave", re.I)
+# (что искать, жанр, кого принимать). Берём только проекты с понятным происхождением записей
+# (сами студии, авторы и чтецы), а не случайные перезаливы чужих аудиокниг.
+PODCAST_LOOKUP_IDS = [("1877655178", "scifi"), ("1566778856", "scifi")]
+PODCAST_QUERIES = [
+    ("Модель для сборки", "scifi", r"модель для сборки|mave"),
+    ("Архив Вечности StoryCast", "scifi", r"storycast"),
+    ("StoryCast Вне Времени", "scifi", r"storycast"),
+    ("StoryCast Сила Безмолвия", "scifi", r"storycast"),
+    ("StoryCast Обретённые Миры", "scifi", r"storycast"),
+    ("Дмитрий RAY Страшные истории", "horror", r"\bray\b"),
+    ("Самая страшная книга ССК", "horror", r"самая страшная|ССК"),
+    ("У Холмов есть подкаст", "horror", r"холмов"),
+]
 MAX_EPISODES = 150
 
 
 def find_podcasts():
     found = {}
-    urls = [f"https://itunes.apple.com/lookup?id={i}" for i in PODCAST_LOOKUP_IDS]
-    urls += ["https://itunes.apple.com/search?media=podcast&country=ru&limit=5&term=" + urllib.parse.quote(t) for t in PODCAST_TERMS]
-    for u in urls:
+    reqs = [(f"https://itunes.apple.com/lookup?id={i}", g, r".") for i, g in PODCAST_LOOKUP_IDS]
+    reqs += [("https://itunes.apple.com/search?media=podcast&country=ru&limit=5&term=" + urllib.parse.quote(t), g, ok)
+             for t, g, ok in PODCAST_QUERIES]
+    for u, genre, ok in reqs:
         try:
             for r in get_json(u).get("results", []):
-                if r.get("feedUrl") and ALLOWED.search(r.get("artistName", "") + " " + r.get("collectionName", "")):
-                    found[r["feedUrl"]] = (r.get("collectionName", ""), r.get("artistName", ""), r.get("genres", []))
+                who = r.get("artistName", "") + " " + r.get("collectionName", "")
+                if r.get("feedUrl") and r["feedUrl"] not in found and re.search(ok, who, re.I):
+                    found[r["feedUrl"]] = (r.get("collectionName", ""), r.get("artistName", ""), genre)
         except Exception as e:
             print(f"FAIL podcast search {u}: {e}")
     for f, (n, a, g) in found.items():
-        print(f"     podcast: {n} | {a} | {g} | {f}")
+        print(f"     podcast [{g}]: {n} | {a} | {f}")
     return found
 
 
@@ -136,12 +146,12 @@ def main():
         books.append({"id": d["identifier"], "t": title, "a": as_text(d.get("creator")), "ch": ch})
     books.sort(key=lambda b: (b["a"], b["t"]))
     pods = []
-    for feed, (name, author, genres) in find_podcasts().items():
+    for feed, (name, author, genre) in find_podcasts().items():
         try:
             ep = episodes(feed)
             print(f"ok   podcast {name}: {len(ep)} выпусков")
             if ep:
-                pods.append({"id": "pod:" + feed, "t": name, "a": author, "ch": ep, "pod": 1})
+                pods.append({"id": "pod:" + feed, "t": name, "a": author, "ch": ep, "pod": 1, "g": genre})
         except Exception as e:
             print(f"FAIL podcast {name}: {e}")
     with open(OUT, "w", encoding="utf-8") as f:
