@@ -116,6 +116,13 @@ def load_feed(url, src):
         pass
     feed_url = discover(raw, url)  # не лента — возможно, HTML-страница со ссылкой на ленту
     if not feed_url:
+        # ВРЕМЕННАЯ ОТЛАДКА: что за страница пришла
+        html = raw.decode("utf-8", "ignore")
+        t = re.search(r"<title>(.*?)</title>", html, re.I | re.S)
+        print("     DEBUG title:", t.group(1).strip()[:100] if t else None, "len", len(html))
+        hrefs = sorted(set(re.findall(r'href=["\']([^"\'#]+)', html)))
+        print("     DEBUG hrefs:", [h for h in hrefs if re.search(r"rss|feed|xml|news|articl|/\d{4}", h, re.I)][:40])
+        print("     DEBUG head:", re.sub(r"\s+", " ", html[:600]))
         raise ValueError("не лента и ссылки на ленту на странице нет")
     print(f"     найдена лента: {feed_url}")
     return parse_feed(get(feed_url), src)
