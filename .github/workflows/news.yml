@@ -1,0 +1,47 @@
+# Каждые 30 минут собирает новости и погоду в news.json и публикует сайт на GitHub Pages.
+# В настройках репозитория: Settings → Pages → Source: «GitHub Actions».
+name: Новости, погода и сайт
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Собрать новости и погоду
+        run: python3 scripts/fetch_news.py
+
+      # Сохраняем news.json в репозиторий: так новости переживут сбой источников,
+      # а GitHub будет видеть активность и не отключит расписание.
+      - name: Сохранить news.json
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          git add news.json
+          git diff --cached --quiet || (git commit -m "Обновить новости и погоду" && git push)
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v4

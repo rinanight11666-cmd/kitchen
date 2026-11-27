@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Кухня">
+<title>Кухня</title>
+<!--
+  Кухонный экран для iPad 2 (iOS 9 / iOS 6, старый Safari). Стиль: ретро-фантастика 80-х.
+  Код намеренно на ES5; раскладка с -webkit-box (iOS 6) и -webkit-flex (iOS 7+).
+  Записи хранятся в localStorage на iPad. Новости — в news.json рядом с этим файлом;
+  его каждые 30 минут обновляет GitHub Actions (.github/workflows/news.yml).
+-->
+<style>
+  * { box-sizing: border-box; -webkit-box-sizing: border-box; -webkit-tap-highlight-color: rgba(0,0,0,0); }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    color: #ffd9a0; background: #07060f;
+    font-family: "Avenir Next Condensed", "Futura", "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; overflow: hidden;
+  }
+
+  /* ---------- Фон: космос, неоновый горизонт и сетка ---------- */
+  .sky {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 0;
+    background: -webkit-linear-gradient(top, #07060f 0%, #120a26 55%, #2a0f3a 78%, #07060f 100%);
+    background: linear-gradient(to bottom, #07060f 0%, #120a26 55%, #2a0f3a 78%, #07060f 100%);
+  }
+  .sun {
+    position: fixed; left: 50%; bottom: 150px; width: 260px; height: 130px; margin-left: -130px; z-index: 0;
+    border-radius: 130px 130px 0 0; opacity: .35;
+    background: -webkit-linear-gradient(top, #ffcc66 0%, #ff5e8a 100%);
+    background: linear-gradient(to bottom, #ffcc66 0%, #ff5e8a 100%);
+  }
+  .grid-wrap { position: fixed; left: 0; right: 0; bottom: 0; height: 170px; z-index: 0; overflow: hidden;
+    -webkit-perspective: 220px; perspective: 220px; }
+  .grid {
+    position: absolute; left: -50%; right: -50%; top: 0; height: 400px; opacity: .45;
+    -webkit-transform-origin: 50% 0; transform-origin: 50% 0;
+    -webkit-transform: rotateX(62deg); transform: rotateX(62deg);
+    background-image:
+      -webkit-linear-gradient(left, rgba(255,60,200,.9) 1px, transparent 1px),
+      -webkit-linear-gradient(top, rgba(255,60,200,.9) 1px, transparent 1px);
+    background-image:
+      linear-gradient(to right, rgba(255,60,200,.9) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,60,200,.9) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  /* Строки развёртки ЭЛТ-монитора */
+  .scan { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none;
+    background-image: -webkit-linear-gradient(top, rgba(0,0,0,0) 50%, rgba(0,0,0,.18) 50%);
+    background-image: linear-gradient(to bottom, rgba(0,0,0,0) 50%, rgba(0,0,0,.18) 50%);
+    background-size: 100% 4px; }
+
+  .app { position: relative; z-index: 2; display: -webkit-box; display: -webkit-flex; display: flex; height: 100%; }
+  .col { position: relative; width: 50%; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; padding: 16px 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .col.left { padding-bottom: 110px; }
+  .col + .col { border-left: 1px solid rgba(0,229,255,.25); }
+
+  /* ---------- Типографика ---------- */
+  .neon-a { color: #ffb347; text-shadow: 0 0 6px rgba(255,150,40,.8), 0 0 18px rgba(255,120,20,.45); }
+  .neon-c { color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.8), 0 0 16px rgba(0,229,255,.4); }
+  .neon-p { color: #ff7ad9; text-shadow: 0 0 6px rgba(255,60,200,.8); }
+  h2 {
+    font-family: "Futura", "Avenir Next Condensed", sans-serif; font-weight: 500;
+    font-size: 14px; letter-spacing: 4px; text-transform: uppercase; margin: 16px 0 8px;
+    color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.7);
+  }
+  h2:before { content: "▸ "; color: #ff7ad9; }
+  .mono { font-family: "Menlo", "Courier New", monospace; }
+
+  .topline { font-family: "Menlo", "Courier New", monospace; font-size: 12px; letter-spacing: 2px; color: #ff7ad9; text-shadow: 0 0 6px rgba(255,60,200,.7); }
+  .topline .blink { -webkit-animation: blink 1.2s steps(2) infinite; animation: blink 1.2s steps(2) infinite; }
+  .clock { font-family: "Menlo", "Courier New", monospace; font-size: 96px; line-height: 1; margin-top: 8px; letter-spacing: -3px; }
+  .clock .sec { font-size: 38px; letter-spacing: 0; color: #ff7ad9; text-shadow: 0 0 6px rgba(255,60,200,.8); }
+  .clock .tz { font-family: "Futura", sans-serif; font-size: 13px; letter-spacing: 3px; margin-left: 8px; color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.7); }
+  .date { font-family: "Futura", sans-serif; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; margin: 8px 0 4px; color: #ffd9a0; }
+  .vvo { font-family: "Menlo", "Courier New", monospace; font-size: 15px; color: #b9a7ff; }
+  .vvo b { color: #5ff3ff; font-weight: normal; text-shadow: 0 0 6px rgba(0,229,255,.7); }
+
+  /* ---------- Погода ---------- */
+  .wx { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(0,229,255,.3); border-radius: 3px; background: rgba(10,6,30,.6); }
+  .wx .now { font-size: 19px; color: #ffd9a0; }
+  .wx .now b { font-family: "Menlo", "Courier New", monospace; font-weight: normal; font-size: 30px; color: #5ff3ff; text-shadow: 0 0 8px rgba(0,229,255,.7); margin-right: 6px; }
+  .wx .day { font-size: 15px; color: #b9a7ff; margin-top: 3px; }
+  .wx table { width: 100%; border-collapse: collapse; margin-top: 6px; table-layout: fixed; }
+  .wx td { text-align: center; font-size: 14px; color: #ffd9a0; padding: 2px 0; }
+  .wx td .hh { font-family: "Menlo", "Courier New", monospace; font-size: 11px; color: #ff7ad9; }
+  .wx td .e { font-size: 20px; line-height: 1.2; }
+
+  /* ---------- Кнопки и поля ---------- */
+  button {
+    font: inherit; font-family: "Futura", "Avenir Next Condensed", sans-serif; font-size: 17px; letter-spacing: 2px; text-transform: uppercase;
+    color: #5ff3ff; background: rgba(0,229,255,.06); border: 1px solid rgba(0,229,255,.55); border-radius: 4px;
+    padding: 0 14px; height: 50px; margin: 0 8px 8px 0; cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,229,255,.25), inset 0 0 8px rgba(0,229,255,.12);
+    -webkit-box-shadow: 0 0 8px rgba(0,229,255,.25), inset 0 0 8px rgba(0,229,255,.12);
+  }
+  button:active { background: rgba(0,229,255,.25); }
+  button.primary { color: #1a0b00; background: #ffb347; border-color: #ffcf85;
+    box-shadow: 0 0 12px rgba(255,150,40,.6); -webkit-box-shadow: 0 0 12px rgba(255,150,40,.6); }
+  button.danger { color: #ff7ad9; border-color: rgba(255,60,200,.6); background: rgba(255,60,200,.06);
+    box-shadow: 0 0 8px rgba(255,60,200,.25); -webkit-box-shadow: 0 0 8px rgba(255,60,200,.25); }
+  button.small { height: 42px; font-size: 15px; padding: 0 12px; }
+
+  input[type=text], input[type=time], input[type=date], textarea {
+    font-family: "Menlo", "Courier New", monospace; font-size: 18px; color: #ffd9a0; background: rgba(0,0,0,.55);
+    border: 1px solid rgba(255,179,71,.5); border-radius: 4px; height: 50px; padding: 0 12px; margin: 0 8px 8px 0;
+    -webkit-appearance: none;
+  }
+  input[type=text], textarea { width: 100%; }
+  textarea { height: 130px; padding: 10px 12px; resize: none; }
+  label.chk { font-size: 17px; color: #ffd9a0; display: inline-block; margin: 0 12px 8px 0; vertical-align: middle; }
+  label.chk input { width: 22px; height: 22px; vertical-align: middle; }
+
+  /* ---------- Строки списков («панели приборов») ---------- */
+  .item {
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    background: rgba(10,6,30,.72); border: 1px solid rgba(0,229,255,.22); border-left: 3px solid #ffb347;
+    border-radius: 3px; padding: 8px 10px; margin-bottom: 7px;
+  }
+  .item .grow { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; width: 10px; }
+  .item .big { font-family: "Menlo", "Courier New", monospace; font-size: 36px; color: #ffb347; text-shadow: 0 0 8px rgba(255,150,40,.7); }
+  .item .lbl { font-size: 15px; color: #b9a7ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .rtime { font-family: "Menlo", "Courier New", monospace; font-size: 22px; margin-right: 12px; color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.6); }
+  .item .rtext { font-size: 19px; color: #ffd9a0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .ico { font-size: 24px; margin-right: 10px; }
+  .item button { margin: 0 0 0 8px; }
+  .item.done { border-left-color: #ff7ad9; background: rgba(60,6,40,.8); }
+  .item.today { border-left-color: #5ff3ff; background: rgba(0,50,60,.7); }
+  .empty { font-family: "Menlo", "Courier New", monospace; color: #6d5f99; font-size: 15px; padding: 4px 0 10px; }
+
+  .bar { height: 4px; background: rgba(255,255,255,.08); margin-top: 6px; overflow: hidden; }
+  .bar div { height: 100%; background: #ff7ad9; box-shadow: 0 0 6px #ff3cc8; -webkit-box-shadow: 0 0 6px #ff3cc8; }
+
+  /* ---------- Вкладки ---------- */
+  .tabs { margin-bottom: 12px; white-space: nowrap; }
+  .tabs button { margin: 0 4px 0 0; height: 44px; font-size: 14px; padding: 0 11px; }
+  .tabs button.on { color: #1a0b00; background: #5ff3ff; box-shadow: 0 0 14px rgba(0,229,255,.7); -webkit-box-shadow: 0 0 14px rgba(0,229,255,.7); }
+  .panel { display: none; }
+  .panel.on { display: block; }
+
+  /* ---------- Заметки ---------- */
+  .note {
+    display: inline-block; vertical-align: top; width: 138px; height: 124px; margin: 0 10px 12px 0; padding: 10px;
+    border-radius: 3px; font-family: "Menlo", "Courier New", monospace; font-size: 14px; line-height: 1.3;
+    overflow: hidden; word-wrap: break-word; background: rgba(5,3,20,.85); border: 1px solid;
+  }
+  .c0 { color: #ffb347; border-color: #ffb347; box-shadow: 0 0 10px rgba(255,150,40,.45); -webkit-box-shadow: 0 0 10px rgba(255,150,40,.45); }
+  .c1 { color: #ff7ad9; border-color: #ff7ad9; box-shadow: 0 0 10px rgba(255,60,200,.45); -webkit-box-shadow: 0 0 10px rgba(255,60,200,.45); }
+  .c2 { color: #7dff9b; border-color: #7dff9b; box-shadow: 0 0 10px rgba(80,255,130,.4); -webkit-box-shadow: 0 0 10px rgba(80,255,130,.4); }
+  .c3 { color: #5ff3ff; border-color: #5ff3ff; box-shadow: 0 0 10px rgba(0,229,255,.45); -webkit-box-shadow: 0 0 10px rgba(0,229,255,.45); }
+  .c4 { color: #fff27a; border-color: #fff27a; box-shadow: 0 0 10px rgba(255,240,100,.4); -webkit-box-shadow: 0 0 10px rgba(255,240,100,.4); }
+  .c5 { color: #b9a7ff; border-color: #b9a7ff; box-shadow: 0 0 10px rgba(160,140,255,.45); -webkit-box-shadow: 0 0 10px rgba(160,140,255,.45); }
+  .swatch { display: inline-block; width: 44px; height: 44px; border-radius: 3px; margin: 0 8px 8px 0; border: 2px solid; background: rgba(5,3,20,.85); }
+  .swatch.on { background: rgba(255,255,255,.25); }
+
+  /* ---------- Календарь ---------- */
+  .calhead { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-bottom: 4px; }
+  .calhead .ttl { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; text-align: center; font-family: "Futura", sans-serif; font-size: 19px; letter-spacing: 3px; text-transform: uppercase; color: #ffb347; text-shadow: 0 0 6px rgba(255,150,40,.7); }
+  .calhead button { margin: 0; width: 50px; padding: 0; }
+  table.cal { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.cal th { font-family: "Futura", sans-serif; font-size: 12px; letter-spacing: 2px; color: #b9a7ff; font-weight: normal; padding: 4px 0; }
+  table.cal td { text-align: center; height: 42px; font-family: "Menlo", "Courier New", monospace; font-size: 17px; color: #ffd9a0; position: relative; }
+  table.cal td.out { color: #3b3360; }
+  table.cal td.we { color: #ff7ad9; }
+  table.cal td.today { color: #1a0b00; background: #5ff3ff; box-shadow: 0 0 12px rgba(0,229,255,.7); -webkit-box-shadow: 0 0 12px rgba(0,229,255,.7); }
+  table.cal td.sel { outline: 1px solid #ffb347; }
+  table.cal td .dot { position: absolute; left: 50%; bottom: 4px; margin-left: -3px; width: 6px; height: 6px; border-radius: 3px; background: #ffb347; box-shadow: 0 0 6px #ffb347; -webkit-box-shadow: 0 0 6px #ffb347; }
+  .dayttl { font-family: "Futura", sans-serif; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: #5ff3ff; margin: 10px 0 8px; }
+
+  /* ---------- Новости ---------- */
+  .newsitem { padding: 8px 2px 9px; border-bottom: 1px dashed rgba(0,229,255,.2); }
+  .newsitem .h { font-size: 18px; line-height: 1.25; color: #ffd9a0; }
+  .newsitem .m { font-family: "Menlo", "Courier New", monospace; font-size: 12px; color: #b9a7ff; margin-top: 3px; }
+  .sub { margin-bottom: 8px; }
+  .sub button { height: 40px; font-size: 13px; }
+  .sub button.on { color: #1a0b00; background: #ffb347; border-color: #ffcf85; }
+  .ticker {
+    position: fixed; z-index: 3; left: 20px; width: 472px; bottom: 14px; height: 82px; overflow: hidden;
+    border: 1px solid rgba(255,60,200,.5); background: rgba(10,4,25,.82); padding: 8px 12px; border-radius: 3px;
+    box-shadow: 0 0 10px rgba(255,60,200,.3); -webkit-box-shadow: 0 0 10px rgba(255,60,200,.3);
+  }
+  .ticker .k { font-family: "Menlo", "Courier New", monospace; font-size: 11px; letter-spacing: 2px; color: #ff7ad9; }
+  .ticker .h { font-size: 17px; line-height: 1.25; color: #ffd9a0; margin-top: 3px; max-height: 44px; overflow: hidden; }
+
+  /* ---------- Сигнал ---------- */
+  #alarm {
+    display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 30;
+    background: #12001f; text-align: center; padding-top: 150px;
+  }
+  #alarm.on { display: block; -webkit-animation: alert 1s infinite; animation: alert 1s infinite; }
+  #alarm .k { font-family: "Menlo", "Courier New", monospace; font-size: 20px; letter-spacing: 6px; color: #ff7ad9; }
+  #alarm .t { font-family: "Futura", sans-serif; font-size: 56px; text-transform: uppercase; letter-spacing: 2px; padding: 16px 40px 0; color: #ffb347; text-shadow: 0 0 10px rgba(255,150,40,.9), 0 0 30px rgba(255,120,20,.6); }
+  #alarm .s { font-size: 24px; margin: 18px 0 40px; color: #5ff3ff; }
+  #alarm button { height: 86px; font-size: 30px; padding: 0 50px; }
+  @-webkit-keyframes alert { 0%,100% { background: #12001f; } 50% { background: #4a0838; } }
+  @keyframes alert { 0%,100% { background: #12001f; } 50% { background: #4a0838; } }
+  @-webkit-keyframes blink { 0% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes blink { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+  #unlock {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 40; background: rgba(5,3,15,.94);
+    text-align: center; padding-top: 250px; font-family: "Futura", sans-serif; font-size: 30px; letter-spacing: 4px; text-transform: uppercase; color: #5ff3ff;
+    text-shadow: 0 0 10px rgba(0,229,255,.8);
+  }
+  #unlock small { display: block; font-family: "Menlo", "Courier New", monospace; font-size: 14px; letter-spacing: 1px; text-transform: none; color: #b9a7ff; text-shadow: none; margin-top: 16px; }
+
+  .modal { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.7); }
+  .modal.on { display: block; }
+  .modal .box { width: 620px; margin: 46px auto 0; background: #0d0820; border: 1px solid #5ff3ff; border-radius: 4px; padding: 20px;
+    box-shadow: 0 0 24px rgba(0,229,255,.35); -webkit-box-shadow: 0 0 24px rgba(0,229,255,.35); }
+  .modal .newsbody { font-size: 18px; line-height: 1.4; color: #ffd9a0; max-height: 380px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+</style>
+</head>
+<body>
+<div class="sky"></div><div class="sun"></div><div class="grid-wrap"><div class="grid"></div></div><div class="scan"></div>
+
+<div class="app">
+  <!-- Левая колонка -->
+  <div class="col left">
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
+    <div class="date" id="date"></div>
+    <div class="vvo" id="vvo"></div>
+    <div class="wx" id="wx"><div class="day">&gt; погода: ожидание данных_</div></div>
+
+    <h2>Важные даты</h2>
+    <div id="upcoming"></div>
+
+    <h2>Напоминания</h2>
+    <div id="remList"></div>
+    <button class="primary" onclick="openRem()">+ Напоминание</button>
+
+    <div class="ticker" onclick="showTab('news')">
+      <div class="k" id="tickK">ВХОДЯЩАЯ ПЕРЕДАЧА</div>
+      <div class="h" id="tickH">Ожидание сигнала…</div>
+    </div>
+  </div>
+
+  <!-- Правая колонка -->
+  <div class="col">
+    <div class="tabs">
+      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button>
+    </div>
+
+    <div class="panel" id="panel-timers">
+      <div>
+        <button onclick="addTimer(1)">1 мин</button><button onclick="addTimer(3)">3</button><button onclick="addTimer(5)">5</button><button onclick="addTimer(10)">10</button><button onclick="addTimer(15)">15</button><button onclick="addTimer(20)">20</button><button onclick="addTimer(30)">30</button><button onclick="addTimer(60)">1 час</button>
+      </div>
+      <button class="primary" onclick="openCustom()">Свой таймер…</button>
+      <div id="timerList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="panel" id="panel-notes">
+      <div id="notes"></div>
+      <button class="primary" onclick="openNote(0)">+ Заметка</button>
+    </div>
+
+    <div class="panel" id="panel-cal">
+      <div class="calhead"><button onclick="calMove(-1)">‹</button><div class="ttl" id="calTitle"></div><button onclick="calMove(1)">›</button></div>
+      <table class="cal" id="cal"></table>
+      <div class="dayttl" id="dayTitle"></div>
+      <div id="dayEvents"></div>
+      <button class="primary" onclick="openDate()">+ Важная дата</button>
+    </div>
+
+    <div class="panel" id="panel-news">
+      <div class="sub"><button id="sub-spb" onclick="showNews('spb')">Петербург</button><button id="sub-tech" onclick="showNews('tech')">Технологии</button></div>
+      <div class="empty" id="newsUpd"></div>
+      <div id="newsList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Окна -->
+<div class="modal" id="remModal"><div class="box">
+  <h2 style="margin-top:0">Новое напоминание</h2>
+  <input type="text" id="remText" placeholder="Например: выключить духовку">
+  <input type="time" id="remTime">
+  <label class="chk"><input type="checkbox" id="remDaily"> каждый день</label>
+  <div style="margin-top:10px"><button class="primary" onclick="saveRem()">Сохранить</button><button onclick="closeModals()">Отмена</button></div>
+</div></div>
+
+<div class="modal" id="customModal"><div class="box">
+  <h2 style="margin-top:0">Свой таймер</h2>
+  <input type="text" id="tName" placeholder="Название (необязательно), например: макароны">
+  <div class="mono neon-a" style="font-size:54px;margin:6px 0 12px" id="tShow">0:00</div>
+  <button onclick="cAdd(60)">+1 мин</button><button onclick="cAdd(300)">+5</button><button onclick="cAdd(600)">+10</button><button onclick="cAdd(3600)">+1 час</button><button onclick="cAdd(-60)">−1</button><button onclick="cReset()">Сброс</button>
+  <div style="margin-top:10px"><button class="primary" onclick="startCustom()">Старт</button><button onclick="closeModals()">Отмена</button></div>
+</div></div>
+
+<div class="modal" id="noteModal"><div class="box">
+  <h2 style="margin-top:0" id="noteTitle">Заметка</h2>
+  <textarea id="noteText" placeholder="Купить молоко, позвонить маме…"></textarea>
+  <div id="swatches"></div>
+  <div style="margin-top:8px"><button class="primary" onclick="saveNote()">Сохранить</button><button onclick="closeModals()">Отмена</button><button class="danger" id="noteDel" onclick="delNote()">Удалить</button></div>
+</div></div>
+
+<div class="modal" id="dateModal"><div class="box">
+  <h2 style="margin-top:0">Важная дата</h2>
+  <input type="text" id="dText" placeholder="Например: день рождения мамы">
+  <input type="date" id="dDate">
+  <label class="chk"><input type="checkbox" id="dYearly" checked> каждый год</label>
+  <div id="icons" style="margin-top:4px"></div>
+  <div style="margin-top:8px"><button class="primary" onclick="saveDate()">Сохранить</button><button onclick="closeModals()">Отмена</button></div>
+</div></div>
+
+<div class="modal" id="newsModal"><div class="box">
+  <div class="topline" id="nmMeta"></div>
+  <h2 style="margin:8px 0 12px;font-size:20px;letter-spacing:1px;text-transform:none" id="nmTitle"></h2>
+  <div class="newsbody" id="nmBody"></div>
+  <div style="margin-top:14px"><button class="primary" onclick="closeModals()">Закрыть</button></div>
+</div></div>
+
+<div id="alarm"><div class="k">⚠ ВНИМАНИЕ, ЭКИПАЖ ⚠</div><div class="t" id="alarmText"></div><div class="s" id="alarmSub"></div><button class="primary" onclick="stopAlarm()">Принято</button></div>
+<div id="unlock" onclick="unlockAudio()">Запуск систем<small>Коснитесь экрана один раз — iPad разрешит звук сигналов</small></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DAYS = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  var MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  var MONTHS_NOM = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  var ICONS = ['🎂','💍','🎉','⭐','🏥','✈️'];
+  var COLORS = 6;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function trim(s) { return String(s).replace(/^\s+|\s+$/g, ''); }
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    return h ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
+  }
+  function load(key, def) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
+  function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  // Date, у которого «местные» поля равны времени в поясе UTC+offsetH (в Москве и Владивостоке нет летнего времени).
+  function tzNow(offsetH, plusMs) {
+    var t = Date.now() + (plusMs || 0);
+    return new Date(t + (offsetH * 60 + new Date(t).getTimezoneOffset()) * 60000);
+  }
+  function mskNow(plusMs) { return tzNow(3, plusMs); }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function today() { return ymd(mskNow()); }
+  function parseYmd(s) { var p = String(s).split('-'); return { y: +p[0], m: +p[1] - 1, d: +p[2] }; }
+  function maxId(list) { var m = 0, k; for (k = 0; k < list.length; k++) { if (list[k].id > m) { m = list[k].id; } } return m + 1; }
+  function plural(n, a, b, c) { var n10 = n % 10, n100 = n % 100; return n10 === 1 && n100 !== 11 ? a : (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20) ? b : c); }
+
+  /* ---------- Вкладки ---------- */
+  var TABS = ['timers', 'notes', 'cal', 'news'];
+  var tab = load('kt_tab', 'timers');
+  window.showTab = function (name) {
+    for (var k = 0; k < TABS.length; k++) {
+      $('tab-' + TABS[k]).className = TABS[k] === name ? 'on' : '';
+      $('panel-' + TABS[k]).className = 'panel' + (TABS[k] === name ? ' on' : '');
+    }
+    tab = name; save('kt_tab', name);
+  };
+
+  /* ---------- Звук ---------- */
+  var ctx = null, beepTimer = null;
+  // iOS 6 знает только старые названия методов Web Audio
+  function mkGain() { return ctx.createGain ? ctx.createGain() : ctx.createGainNode(); }
+  function oStart(o, t) { if (o.start) { o.start(t); } else { o.noteOn(t); } }
+  function oStop(o, t) { if (o.stop) { o.stop(t); } else { o.noteOff(t); } }
+  window.unlockAudio = function () {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !ctx) { ctx = new AC(); }
+      if (ctx) {
+        var o = ctx.createOscillator(), g = mkGain();
+        g.gain.value = 0; o.connect(g); g.connect(ctx.destination);
+        oStart(o, 0); oStop(o, ctx.currentTime + 0.05);
+      }
+    } catch (e) {}
+    $('unlock').style.display = 'none';
+  };
+  // Сигнал «бортового компьютера»: восходящее арпеджио
+  function beep() {
+    if (!ctx) { return; }
+    try {
+      var t = ctx.currentTime, notes = [660, 880, 1100], i;
+      for (i = 0; i < notes.length; i++) {
+        var o = ctx.createOscillator(), g = mkGain(), st = t + i * 0.16;
+        try { o.type = 'square'; } catch (e) { o.type = 1; }
+        o.frequency.value = notes[i];
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.linearRampToValueAtTime(0.25, st + 0.02);
+        g.gain.linearRampToValueAtTime(0.0001, st + 0.14);
+        o.connect(g); g.connect(ctx.destination);
+        oStart(o, st); oStop(o, st + 0.15);
+      }
+    } catch (e) {}
+  }
+  function speak(text) {
+    try {
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { return; }
+      var u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU';
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* ---------- Сигнал ---------- */
+  var alarmQueue = [];
+  function fire(title, sub) { alarmQueue.push({ t: title, s: sub }); if (alarmQueue.length === 1) { showAlarm(); } }
+  function showAlarm() {
+    var a = alarmQueue[0];
+    $('alarmText').innerHTML = esc(a.t);
+    $('alarmSub').innerHTML = esc(a.s);
+    $('alarm').className = 'on';
+    speak(a.t); beep();
+    clearInterval(beepTimer);
+    beepTimer = setInterval(beep, 1500);
+  }
+  window.stopAlarm = function () {
+    clearInterval(beepTimer);
+    try { if (window.speechSynthesis) { window.speechSynthesis.cancel(); } } catch (e) {}
+    alarmQueue.shift();
+    if (alarmQueue.length) { showAlarm(); } else { $('alarm').className = ''; }
+  };
+
+  /* ---------- Таймеры ---------- */
+  // Храним время окончания, а не «сколько осталось» — так таймер не сбивается.
+  var timers = load('kt_timers', []), nextId = maxId(timers);
+  function saveTimers() { save('kt_timers', timers); }
+  function makeTimer(sec, name) {
+    timers.push({ id: nextId++, name: name || '', total: sec, end: Date.now() + sec * 1000, paused: null, done: false });
+    saveTimers(); renderTimers();
+  }
+  window.addTimer = function (min) { makeTimer(min * 60, min >= 60 ? (min / 60) + ' ч' : min + ' мин'); };
+  window.delTimer = function (id) {
+    for (var k = 0; k < timers.length; k++) { if (timers[k].id === id) { timers.splice(k, 1); break; } }
+    saveTimers(); renderTimers();
+  };
+  window.pauseTimer = function (id) {
+    for (var k = 0; k < timers.length; k++) {
+      var t = timers[k];
+      if (t.id !== id || t.done) { continue; }
+      if (t.paused === null) { t.paused = t.end - Date.now(); } else { t.end = Date.now() + t.paused; t.paused = null; }
+    }
+    saveTimers(); renderTimers();
+  };
+  window.plusTimer = function (id) {
+    for (var k = 0; k < timers.length; k++) {
+      var t = timers[k];
+      if (t.id !== id) { continue; }
+      if (t.done) { t.done = false; t.end = Date.now() + 60000; t.total = 60; }
+      else if (t.paused !== null) { t.paused += 60000; t.total += 60; }
+      else { t.end += 60000; t.total += 60; }
+    }
+    saveTimers(); renderTimers();
+  };
+  function renderTimers() {
+    var now = Date.now(), html = '', k;
+    if (!timers.length) { html = '<div class="empty">&gt; таймеры не запущены_</div>'; }
+    for (k = 0; k < timers.length; k++) {
+      var t = timers[k];
+      var left = t.done ? 0 : (t.paused !== null ? t.paused : t.end - now) / 1000;
+      var pct = t.total ? Math.max(0, Math.min(100, 100 - left / t.total * 100)) : 100;
+      html += '<div class="item' + (t.done ? ' done' : '') + '"><div class="grow">' +
+        '<div class="big">' + (t.done ? 'ГОТОВО' : fmtDur(left)) + '</div>' +
+        '<div class="lbl">' + esc(t.name) + (t.paused !== null ? ' · пауза' : '') + '</div>' +
+        '<div class="bar"><div style="width:' + pct.toFixed(1) + '%"></div></div></div>' +
+        (t.done ? '' : '<button class="small" onclick="pauseTimer(' + t.id + ')">' + (t.paused !== null ? '▶' : '❚❚') + '</button>') +
+        '<button class="small" onclick="plusTimer(' + t.id + ')">+1</button>' +
+        '<button class="small danger" onclick="delTimer(' + t.id + ')">✕</button></div>';
+    }
+    $('timerList').innerHTML = html;
+  }
+  function checkTimers() {
+    var now = Date.now(), changed = false, k;
+    for (k = 0; k < timers.length; k++) {
+      var t = timers[k];
+      if (!t.done && t.paused === null && t.end <= now) {
+        t.done = true; changed = true;
+        fire(t.name ? 'Таймер «' + t.name + '» готов' : 'Таймер готов', 'Время вышло');
+      }
+    }
+    if (changed) { saveTimers(); }
+    if (tab === 'timers' || changed) { renderTimers(); }
+  }
+  var cSec = 0;
+  function cShow() { $('tShow').innerHTML = fmtDur(cSec); }
+  window.cAdd = function (s) { cSec = Math.max(0, cSec + s); cShow(); };
+  window.cReset = function () { cSec = 0; cShow(); };
+  window.openCustom = function () { cSec = 0; cShow(); $('tName').value = ''; $('customModal').className = 'modal on'; };
+  window.startCustom = function () {
+    if (cSec <= 0) { return; }
+    makeTimer(cSec, trim($('tName').value) || fmtDur(cSec));
+    closeModals();
+  };
+
+  /* ---------- Напоминания ---------- */
+  // {id, text, time:'HH:MM', daily, last:'YYYY-MM-DD' — когда последний раз сработало}
+  var rems = load('kt_rems', []), remId = maxId(rems);
+  function saveRems() { save('kt_rems', rems); }
+  window.openRem = function () {
+    var d = mskNow(30 * 60000);
+    $('remText').value = ''; $('remTime').value = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    $('remDaily').checked = false;
+    $('remModal').className = 'modal on';
+  };
+  window.saveRem = function () {
+    var text = trim($('remText').value), time = $('remTime').value;
+    if (!text || !/^\d\d:\d\d/.test(time)) { return; }
+    time = time.substr(0, 5);
+    var now = mskNow(), hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    rems.push({ id: remId++, text: text, time: time, daily: $('remDaily').checked, last: time <= hhmm ? today() : '' });
+    saveRems(); renderRems(); closeModals();
+  };
+  window.delRem = function (id) {
+    for (var k = 0; k < rems.length; k++) { if (rems[k].id === id) { rems.splice(k, 1); break; } }
+    saveRems(); renderRems();
+  };
+  function renderRems() {
+    var list = rems.slice().sort(function (a, b) { return a.time < b.time ? -1 : a.time > b.time ? 1 : 0; });
+    var html = '', k, td = today();
+    if (!list.length) { html = '<div class="empty">&gt; напоминаний нет_</div>'; }
+    for (k = 0; k < list.length; k++) {
+      var r = list[k], when = r.daily ? 'каждый день' : (r.last === td ? 'завтра' : 'сегодня');
+      html += '<div class="item"><div class="rtime">' + esc(r.time) + '</div><div class="grow">' +
+        '<div class="rtext">' + esc(r.text) + '</div><div class="lbl">' + when + '</div></div>' +
+        '<button class="small danger" onclick="delRem(' + r.id + ')">✕</button></div>';
+    }
+    $('remList').innerHTML = html;
+  }
+  function checkRems() {
+    var now = mskNow(), hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes()), td = today();
+    var changed = false, k;
+    for (k = rems.length - 1; k >= 0; k--) {
+      var r = rems[k];
+      if (r.time <= hhmm && r.last !== td) {
+        fire(r.text, 'Напоминание · ' + r.time);
+        changed = true;
+        if (r.daily) { r.last = td; } else { rems.splice(k, 1); }
+      }
+    }
+    if (changed) { saveRems(); renderRems(); }
+  }
+
+  /* ---------- Заметки ---------- */
+  var notes = load('kt_notes', []), noteId = maxId(notes), editNote = 0, noteColor = 0;
+  var SW = ['#ffb347', '#ff7ad9', '#7dff9b', '#5ff3ff', '#fff27a', '#b9a7ff'];
+  function saveNotes() { save('kt_notes', notes); }
+  function findNote(id) { for (var k = 0; k < notes.length; k++) { if (notes[k].id === id) { return k; } } return -1; }
+  function renderSwatches() {
+    var html = '', k;
+    for (k = 0; k < COLORS; k++) {
+      html += '<span class="swatch' + (k === noteColor ? ' on' : '') + '" style="border-color:' + SW[k] + '" onclick="pickColor(' + k + ')"></span>';
+    }
+    $('swatches').innerHTML = html;
+  }
+  window.pickColor = function (c) { noteColor = c; renderSwatches(); };
+  window.openNote = function (id) {
+    var k = findNote(id);
+    editNote = k >= 0 ? id : 0;
+    $('noteText').value = k >= 0 ? notes[k].text : '';
+    noteColor = k >= 0 ? notes[k].color : Math.floor(Math.random() * COLORS);
+    $('noteTitle').innerHTML = k >= 0 ? 'Заметка' : 'Новая заметка';
+    $('noteDel').style.display = k >= 0 ? '' : 'none';
+    renderSwatches();
+    $('noteModal').className = 'modal on';
+  };
+  window.saveNote = function () {
+    var text = trim($('noteText').value), k = findNote(editNote);
+    if (!text) { return; }
+    if (k >= 0) { notes[k].text = text; notes[k].color = noteColor; }
+    else { notes.push({ id: noteId++, text: text, color: noteColor }); }
+    saveNotes(); renderNotes(); closeModals();
+  };
+  window.delNote = function () {
+    var k = findNote(editNote);
+    if (k >= 0) { notes.splice(k, 1); }
+    saveNotes(); renderNotes(); closeModals();
+  };
+  function renderNotes() {
+    var html = '', k;
+    if (!notes.length) { html = '<div class="empty">&gt; заметок нет. Нажмите на заметку, чтобы изменить или удалить её_</div>'; }
+    for (k = 0; k < notes.length; k++) {
+      html += '<div class="note c' + notes[k].color + '" onclick="openNote(' + notes[k].id + ')">' + esc(notes[k].text).replace(/\n/g, '<br>') + '</div>';
+    }
+    $('notes').innerHTML = html;
+  }
+
+  /* ---------- Важные даты и календарь ---------- */
+  // {id, text, date:'YYYY-MM-DD', yearly, icon}
+  var dates = load('kt_dates', []), dateId = maxId(dates), dateIcon = ICONS[0];
+  var now0 = mskNow(), calY = now0.getFullYear(), calM = now0.getMonth(), selDay = today();
+  function saveDates() { save('kt_dates', dates); }
+  function eventsOn(y, m, d) {
+    var res = [], k;
+    for (k = 0; k < dates.length; k++) {
+      var e = dates[k], p = parseYmd(e.date);
+      if (e.yearly ? (p.m === m && p.d === d && y >= p.y) : (p.y === y && p.m === m && p.d === d)) { res.push(e); }
+    }
+    return res;
+  }
+  function ageText(e, y) {
+    var p = parseYmd(e.date), n = y - p.y;
+    if (!e.yearly || n <= 0) { return ''; }
+    return e.icon === '🎂' ? ' · ' + n + ' ' + plural(n, 'год', 'года', 'лет') : ' · ' + n + '-я годовщина';
+  }
+  window.calMove = function (delta) {
+    calM += delta;
+    if (calM < 0) { calM = 11; calY--; }
+    if (calM > 11) { calM = 0; calY++; }
+    renderCal();
+  };
+  window.pickDay = function (s) { selDay = s; renderCal(); };
+  function renderCal() {
+    $('calTitle').innerHTML = MONTHS_NOM[calM] + ' ' + calY;
+    var first = new Date(calY, calM, 1), shift = (first.getDay() + 6) % 7;
+    var start = new Date(calY, calM, 1 - shift), td = today();
+    var html = '<tr><th>ПН</th><th>ВТ</th><th>СР</th><th>ЧТ</th><th>ПТ</th><th>СБ</th><th>ВС</th></tr>', w, k;
+    for (w = 0; w < 6; w++) {
+      html += '<tr>';
+      for (k = 0; k < 7; k++) {
+        var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + k), s = ymd(d), cls = [];
+        if (d.getMonth() !== calM) { cls.push('out'); } else if (k >= 5) { cls.push('we'); }
+        if (s === td) { cls.push('today'); }
+        if (s === selDay) { cls.push('sel'); }
+        html += '<td class="' + cls.join(' ') + '" onclick="pickDay(\'' + s + '\')">' + d.getDate() +
+          (eventsOn(d.getFullYear(), d.getMonth(), d.getDate()).length ? '<span class="dot"></span>' : '') + '</td>';
+      }
+      html += '</tr>';
+    }
+    $('cal').innerHTML = html;
+    var p = parseYmd(selDay), ev = eventsOn(p.y, p.m, p.d), out = '';
+    $('dayTitle').innerHTML = p.d + ' ' + MONTHS[p.m] + ' ' + p.y;
+    if (!ev.length) { out = '<div class="empty">&gt; в этот день ничего нет_</div>'; }
+    for (k = 0; k < ev.length; k++) {
+      out += '<div class="item"><div class="ico">' + ev[k].icon + '</div><div class="grow"><div class="rtext">' + esc(ev[k].text) + '</div>' +
+        '<div class="lbl">' + (ev[k].yearly ? 'каждый год' : 'один раз') + ageText(ev[k], p.y) + '</div></div>' +
+        '<button class="small danger" onclick="delDate(' + ev[k].id + ')">✕</button></div>';
+    }
+    $('dayEvents').innerHTML = out;
+  }
+  function renderUpcoming() {
+    var b = mskNow(), base = new Date(b.getFullYear(), b.getMonth(), b.getDate()), html = '', shown = 0, i, k;
+    for (i = 0; i <= 60 && shown < 3; i++) {
+      var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      var ev = eventsOn(d.getFullYear(), d.getMonth(), d.getDate());
+      for (k = 0; k < ev.length && shown < 3; k++) {
+        var when = i === 0 ? 'сегодня' : i === 1 ? 'завтра' : 'через ' + i + ' ' + plural(i, 'день', 'дня', 'дней');
+        html += '<div class="item' + (i === 0 ? ' today' : '') + '"><div class="ico">' + ev[k].icon + '</div><div class="grow">' +
+          '<div class="rtext">' + esc(ev[k].text) + '</div>' +
+          '<div class="lbl">' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' · ' + when + ageText(ev[k], d.getFullYear()) + '</div></div></div>';
+        shown++;
+      }
+    }
+    $('upcoming').innerHTML = html || '<div class="empty">&gt; в ближайшие 2 месяца ничего нет_</div>';
+  }
+  function renderIcons() {
+    var html = '', k;
+    for (k = 0; k < ICONS.length; k++) {
+      html += '<button class="small" style="font-size:22px;' + (ICONS[k] === dateIcon ? 'background:rgba(0,229,255,.35)' : '') + '" onclick="pickIcon(' + k + ')">' + ICONS[k] + '</button>';
+    }
+    $('icons').innerHTML = html;
+  }
+  window.pickIcon = function (k) { dateIcon = ICONS[k]; renderIcons(); };
+  window.openDate = function () {
+    $('dText').value = ''; $('dDate').value = selDay; $('dYearly').checked = true;
+    dateIcon = ICONS[0]; renderIcons();
+    $('dateModal').className = 'modal on';
+  };
+  window.saveDate = function () {
+    var text = trim($('dText').value), d = $('dDate').value;
+    if (!text || !/^\d{4}-\d\d-\d\d$/.test(d)) { return; }
+    dates.push({ id: dateId++, text: text, date: d, yearly: $('dYearly').checked, icon: dateIcon });
+    // Показать добавленный день (для ежегодной даты — в этом году)
+    var p = parseYmd(d), curY = mskNow().getFullYear();
+    calY = $('dYearly').checked ? Math.max(p.y, curY) : p.y;
+    calM = p.m;
+    selDay = calY + d.substr(4);
+    saveDates(); renderCal(); renderUpcoming(); closeModals();
+  };
+  window.delDate = function (id) {
+    for (var k = 0; k < dates.length; k++) { if (dates[k].id === id) { dates.splice(k, 1); break; } }
+    saveDates(); renderCal(); renderUpcoming();
+  };
+
+  /* ---------- Новости ---------- */
+  // news.json: {updated: ISO, spb: [{t, d, src, ts}], tech: [...]}; ts — unix-время в секундах
+  var news = load('kt_news', null), newsCat = load('kt_newscat', 'spb'), tickI = 0;
+  var CAT_NAME = { spb: 'ПЕТЕРБУРГ', tech: 'ТЕХНОЛОГИИ' };
+  function ago(ts) {
+    if (!ts) { return ''; }
+    var m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+    if (m < 60) { return m + ' мин назад'; }
+    var h = Math.round(m / 60);
+    if (h < 24) { return h + ' ч назад'; }
+    var d = Math.round(h / 24);
+    return d + ' ' + plural(d, 'день', 'дня', 'дней') + ' назад';
+  }
+  function fetchNews() {
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', 'news.json?_=' + Date.now(), true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        if (x.status === 200) {
+          try { news = JSON.parse(x.responseText); save('kt_news', news); } catch (e) {}
+        }
+        renderNews(); tick2(); renderWeather();
+      };
+      x.send();
+    } catch (e) {}
+  }
+  window.showNews = function (cat) { newsCat = cat; save('kt_newscat', cat); renderNews(); };
+  function renderNews() {
+    $('sub-spb').className = newsCat === 'spb' ? 'on' : '';
+    $('sub-tech').className = newsCat === 'tech' ? 'on' : '';
+    var list = news && news[newsCat] ? news[newsCat] : [], html = '', k;
+    $('newsUpd').innerHTML = news && news.updatedTs ? '&gt; сводка обновлена ' + ago(news.updatedTs) + '_' : '&gt; нет связи со сводкой новостей_';
+    for (k = 0; k < list.length && k < 15; k++) {
+      html += '<div class="newsitem" onclick="openNews(\'' + newsCat + '\',' + k + ')"><div class="h">' + esc(list[k].t) + '</div>' +
+        '<div class="m">' + esc(list[k].src || '') + (list[k].ts ? ' · ' + ago(list[k].ts) : '') + '</div></div>';
+    }
+    $('newsList').innerHTML = html;
+  }
+  window.openNews = function (cat, i) {
+    var n = news && news[cat] && news[cat][i];
+    if (!n) { return; }
+    $('nmMeta').innerHTML = esc(CAT_NAME[cat] + ' · ' + (n.src || '') + (n.ts ? ' · ' + ago(n.ts) : ''));
+    $('nmTitle').innerHTML = esc(n.t);
+    $('nmBody').innerHTML = n.d ? esc(n.d) : '<span class="empty">Краткого текста нет.</span>';
+    $('newsModal').className = 'modal on';
+  };
+  // Бегущая сводка внизу слева: по очереди заголовки из обеих рубрик
+  function tick2() {
+    var all = [], k;
+    if (news) {
+      for (k = 0; k < 8; k++) {
+        if (news.spb && news.spb[k]) { all.push(['spb', news.spb[k]]); }
+        if (news.tech && news.tech[k]) { all.push(['tech', news.tech[k]]); }
+      }
+    }
+    if (!all.length) { return; }
+    var it = all[tickI % all.length]; tickI++;
+    $('tickK').innerHTML = 'ВХОДЯЩАЯ ПЕРЕДАЧА · ' + CAT_NAME[it[0]];
+    $('tickH').innerHTML = esc(it[1].t);
+  }
+
+  /* ---------- Погода (Open-Meteo, приходит в news.json) ---------- */
+  function wmo(c, night) {
+    if (c === 0) { return [night ? '🌙' : '☀️', 'ясно']; }
+    if (c === 1) { return [night ? '🌙' : '🌤', 'преимущественно ясно']; }
+    if (c === 2 && night) { return ['☁️', 'переменная облачность']; }
+    if (c === 2) { return ['⛅', 'переменная облачность']; }
+    if (c === 3) { return ['☁️', 'пасмурно']; }
+    if (c === 45 || c === 48) { return ['🌫', 'туман']; }
+    if (c >= 51 && c <= 57) { return ['🌦', 'морось']; }
+    if (c >= 61 && c <= 67) { return ['🌧', 'дождь']; }
+    if (c >= 71 && c <= 77) { return ['🌨', 'снег']; }
+    if (c >= 80 && c <= 82) { return ['🌧', 'ливень']; }
+    if (c === 85 || c === 86) { return ['🌨', 'снегопад']; }
+    if (c >= 95) { return ['⛈', 'гроза']; }
+    return ['🌡', ''];
+  }
+  function deg(v) { var n = Math.round(v); return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '°'; }
+  function renderWeather() {
+    var w = news && news.weather;
+    if (!w || !w.current || !w.daily || !w.hourly) { return; }
+    try {
+      var td = today(), di = 0, k;
+      for (k = 0; k < w.daily.time.length; k++) { if (w.daily.time[k] === td) { di = k; } }
+      var rise = String(w.daily.sunrise[di]).substr(11, 5), set = String(w.daily.sunset[di]).substr(11, 5);
+      function isNight(hhmm) { return hhmm < rise || hhmm >= set; }
+      var n0 = mskNow(), c = w.current, cw = wmo(c.weather_code, isNight(pad(n0.getHours()) + ':' + pad(n0.getMinutes())));
+      var html = '<div class="now"><b>' + deg(c.temperature_2m) + '</b>' + cw[0] + ' ' + cw[1] +
+        ' · ветер ' + Math.round(c.wind_speed_10m) + ' м/с</div>' +
+        '<div class="day">ПЕТЕРБУРГ · днём ' + deg(w.daily.temperature_2m_max[di]) + ', ночью ' + deg(w.daily.temperature_2m_min[di]) +
+        ' · осадки ' + (w.daily.precipitation_probability_max[di] || 0) + '% · ощущается ' + deg(c.apparent_temperature) +
+        ' · ☀ ' + rise + '–' + set + '</div>';
+      // Почасовой прогноз: ближайшие 6 точек с шагом 3 часа
+      var n = mskNow(), start = ymd(n) + 'T' + pad(n.getHours()) + ':00', idx = -1;
+      for (k = 0; k < w.hourly.time.length; k++) { if (w.hourly.time[k] >= start) { idx = k; break; } }
+      if (idx >= 0) {
+        var row = '';
+        for (k = 0; k < 6 && idx + k * 3 < w.hourly.time.length; k++) {
+          var i = idx + k * 3, hw = wmo(w.hourly.weather_code[i], isNight(w.hourly.time[i].substr(11, 5)));
+          row += '<td><div class="hh">' + (k === 0 ? 'СЕЙЧАС' : w.hourly.time[i].substr(11, 5)) + '</div><div class="e">' + hw[0] + '</div>' + deg(w.hourly.temperature_2m[i]) + '</td>';
+        }
+        html += '<table><tr>' + row + '</tr></table>';
+      }
+      $('wx').innerHTML = html;
+    } catch (e) {}
+  }
+
+  window.closeModals = function () {
+    var ids = ['remModal', 'customModal', 'noteModal', 'dateModal', 'newsModal'], k;
+    for (k = 0; k < ids.length; k++) { $(ids[k]).className = 'modal'; }
+  };
+
+  /* ---------- Часы ---------- */
+  var lastDay = '';
+  function tickClock() {
+    var d = mskNow();
+    $('clock').innerHTML = pad(d.getHours()) + ':' + pad(d.getMinutes()) + '<span class="sec">:' + pad(d.getSeconds()) + '</span><span class="tz">МСК</span>';
+    var v = tzNow(10), vd = v.getDate() !== d.getDate() ? (v > d ? ', завтра' : ', вчера') : '';
+    $('vvo').innerHTML = 'ВЛАДИВОСТОК <b>' + pad(v.getHours()) + ':' + pad(v.getMinutes()) + '</b> (+7 ч' + vd + ')';
+    if (today() !== lastDay) { // смена дня: дата, календарь, «сегодня/завтра»
+      lastDay = today();
+      var ds = DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+      $('date').innerHTML = ds;
+      renderRems(); renderUpcoming(); renderCal();
+    }
+  }
+
+  function tick() { tickClock(); checkTimers(); checkRems(); }
+  showTab(tab); renderNotes(); renderTimers(); renderNews(); tick2(); renderWeather();
+  setInterval(renderWeather, 5 * 60000); // сдвигать почасовой прогноз
+  tick();
+  setInterval(tick, 500);
+  fetchNews();
+  setInterval(fetchNews, 15 * 60000); // новости — раз в 15 минут
+  setInterval(tick2, 12000);          // смена заголовка в сводке — раз в 12 секунд
+})();
+</script>
+</body>
+</html>
