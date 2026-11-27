@@ -231,7 +231,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v8 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v9 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -278,7 +278,7 @@
     </div>
 
     <div class="panel" id="panel-news">
-      <div class="sub"><button id="sub-spb" onclick="showNews('spb')">Петербург</button><button id="sub-tech" onclick="showNews('tech')">Технологии</button></div>
+      <div class="sub"><button id="sub-spb" onclick="showNews('spb')">Петербург</button><button id="sub-tech" onclick="showNews('tech')">Технологии</button><button id="sub-sci" onclick="showNews('sci')">Наука</button></div>
       <div class="empty" id="newsUpd"></div>
       <div id="newsList"></div>
     </div>
@@ -711,7 +711,7 @@ window.onerror = function (msg, url, line) {
   /* ---------- Новости ---------- */
   // news.json: {updated: ISO, spb: [{t, d, src, ts}], tech: [...]}; ts — unix-время в секундах
   var news = load('kt_news', null), newsCat = load('kt_newscat', 'spb'), tickI = 0;
-  var CAT_NAME = { spb: 'ПЕТЕРБУРГ', tech: 'ТЕХНОЛОГИИ' };
+  var CAT_NAME = { spb: 'ПЕТЕРБУРГ', tech: 'ТЕХНОЛОГИИ', sci: 'В МИРЕ НАУКИ' };
   function ago(ts) {
     if (!ts) { return ''; }
     var m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
@@ -739,6 +739,7 @@ window.onerror = function (msg, url, line) {
   function renderNews() {
     $('sub-spb').className = newsCat === 'spb' ? 'on' : '';
     $('sub-tech').className = newsCat === 'tech' ? 'on' : '';
+    $('sub-sci').className = newsCat === 'sci' ? 'on' : '';
     var list = news && news[newsCat] ? news[newsCat] : [], html = '', k;
     $('newsUpd').innerHTML = news && news.updatedTs ? '&gt; сводка обновлена ' + ago(news.updatedTs) + '_' : '&gt; нет связи со сводкой новостей_';
     for (k = 0; k < list.length && k < 15; k++) {
@@ -762,6 +763,7 @@ window.onerror = function (msg, url, line) {
       for (k = 0; k < 8; k++) {
         if (news.spb && news.spb[k]) { all.push(['spb', news.spb[k]]); }
         if (news.tech && news.tech[k]) { all.push(['tech', news.tech[k]]); }
+        if (news.sci && news.sci[k]) { all.push(['sci', news.sci[k]]); }
       }
     }
     if (!all.length) { return; }

@@ -9,6 +9,7 @@
 import json
 import re
 import time
+from urllib.parse import urljoin
 import urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
@@ -20,6 +21,11 @@ FEEDS = {
         ("Фонтанка", "https://www.fontanka.ru/rss-feeds/rss.xml"),
         ("Фонтанка", "https://www.fontanka.ru/fontanka.rss"),
         ("АиФ Петербург", "https://spb.aif.ru/rss/all.php"),
+    ],
+    "sci": [
+        # «В мире науки» (sciam.ru). Если адрес ленты не подойдёт, лента ищется на главной странице.
+        ("В мире науки", "https://www.sciam.ru/rss"),
+        ("В мире науки", "https://www.sciam.ru/"),
     ],
     "tech": [
         ("Хабр", "https://habr.com/ru/rss/news/?fl=ru"),
@@ -87,13 +93,39 @@ def parse_feed(raw, src):
     return items
 
 
+def discover(raw, base):
+    """Ищет на HTML-странице ссылку на RSS/Atom-ленту (<link rel="alternate" type="application/rss+xml">)."""
+    html = raw.decode("utf-8", "ignore")
+    for tag in re.findall(r"<link[^>]+>", html, re.I):
+        if re.search(r"application/(rss|atom)\+xml", tag, re.I):
+            m = re.search(r'href=["\']([^"\']+)', tag, re.I)
+            if m:
+                return urljoin(base, unescape(m.group(1)))
+    return None
+
+
+def load_feed(url, src):
+    raw = get(url)
+    try:
+        items = parse_feed(raw, src)
+        if items:
+            return items
+    except ET.ParseError:
+        pass
+    feed_url = discover(raw, url)  # не лента — возможно, HTML-страница со ссылкой на ленту
+    if not feed_url:
+        raise ValueError("не лента и ссылки на ленту на странице нет")
+    print(f"     найдена лента: {feed_url}")
+    return parse_feed(get(feed_url), src)
+
+
 def collect(category, old):
     items, seen_src = [], set()
     for src, url in FEEDS[category]:
         if src in seen_src:  # запасной адрес того же источника нужен, только если основной не ответил
             continue
         try:
-            got = parse_feed(get(url), src)
+            got = load_feed(url, src)
             if got:
                 items += got[:PER_CATEGORY]
                 seen_src.add(src)
@@ -132,6 +164,7 @@ def main():
         "updatedTs": int(time.time()),
         "spb": collect("spb", old),
         "tech": collect("tech", old),
+        "sci": collect("sci", old),
         "weather": weather(old),
     }
     with open("news.json", "w", encoding="utf-8") as f:
