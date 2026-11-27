@@ -138,7 +138,18 @@
 
   /* ---------- Вкладки ---------- */
   .tabs { margin-bottom: 12px; white-space: nowrap; }
-  .tabs button { margin: 0 3px 0 0; height: 44px; font-size: 13px; padding: 0 8px; letter-spacing: 1px; }
+  .tabs button { margin: 0 2px 0 0; height: 44px; font-size: 12px; padding: 0 6px; letter-spacing: 1px; }
+  .player { border: 1px solid rgba(255,179,71,.6); border-radius: 3px; background: #0b0618; padding: 10px 12px 4px; margin-bottom: 10px;
+    box-shadow: 0 0 10px rgba(255,150,40,.3); -webkit-box-shadow: 0 0 10px rgba(255,150,40,.3); }
+  .player .pt { font-size: 18px; color: #ffb347; text-shadow: 0 0 6px rgba(255,150,40,.6); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .player .pc { font-size: 15px; color: #ffd9a0; margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .player .pbar { height: 4px; background: rgba(255,255,255,.1); margin-top: 8px; }
+  .player .pbar div { height: 100%; width: 0; background: #ffb347; box-shadow: 0 0 6px #ffb347; -webkit-box-shadow: 0 0 6px #ffb347; }
+  .player .ptime { font-family: "Menlo", "Courier New", monospace; font-size: 13px; color: #b9a7ff; margin: 4px 0 8px; }
+  .book { padding: 9px 4px; border-bottom: 1px dashed rgba(0,229,255,.2); }
+  .book .bt { font-size: 18px; color: #ffd9a0; line-height: 1.25; }
+  .book .ba { font-family: "Menlo", "Courier New", monospace; font-size: 12px; color: #b9a7ff; margin-top: 2px; }
+  .book.cur .bt { color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.6); }
   a.cam { display: block; text-decoration: none; margin-bottom: 10px; padding: 14px 14px; border: 1px solid rgba(0,229,255,.45); border-left: 3px solid #ff7ad9; border-radius: 3px; background: rgba(10,6,30,.75); }
   a.cam .n { font-family: "Futura", sans-serif; font-size: 22px; letter-spacing: 3px; text-transform: uppercase; color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.7); }
   a.cam .d { font-size: 16px; color: #ffd9a0; margin-top: 4px; }
@@ -235,7 +246,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v11 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v12 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -257,7 +268,7 @@
   <!-- Правая колонка -->
   <div class="col right">
     <div class="tabs">
-      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-cams" onclick="showTab('cams')">Камеры</button>
+      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-cams" onclick="showTab('cams')">Камеры</button><button id="tab-books" onclick="showTab('books')">Книги</button>
     </div>
 
     <div class="panel" id="panel-timers">
@@ -284,6 +295,18 @@
     <div class="panel" id="panel-cams">
       <div class="empty">&gt; трансляции открываются в Safari. Чтобы вернуться, нажмите Home и снова откройте дашборд_</div>
       <div id="camList"></div>
+    </div>
+
+    <div class="panel" id="panel-books">
+      <div class="player" id="player" style="display:none">
+        <div class="pt" id="plTitle"></div>
+        <div class="pc" id="plChap"></div>
+        <div class="pbar"><div id="plBar"></div></div>
+        <div class="ptime" id="plTime">0:00 / 0:00</div>
+        <button class="small" onclick="plSeek(-30)">−30 с</button><button class="small primary" id="plPlay" onclick="plToggle()">▶</button><button class="small" onclick="plSeek(30)">+30 с</button><button class="small" onclick="plNext()">След. глава</button><button class="small" onclick="openBook(curBook)">Главы</button>
+      </div>
+      <div id="bookView"></div>
+      <audio id="audio" preload="none"></audio>
     </div>
 
     <div class="panel" id="panel-news">
@@ -383,7 +406,7 @@ window.onerror = function (msg, url, line) {
   function plural(n, a, b, c) { var n10 = n % 10, n100 = n % 100; return n10 === 1 && n100 !== 11 ? a : (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20) ? b : c); }
 
   /* ---------- Вкладки ---------- */
-  var TABS = ['timers', 'notes', 'cal', 'news', 'cams'];
+  var TABS = ['timers', 'notes', 'cal', 'news', 'cams', 'books'];
   var tab = load('kt_tab', 'timers');
   window.showTab = function (name) {
     for (var k = 0; k < TABS.length; k++) {
@@ -877,6 +900,7 @@ window.onerror = function (msg, url, line) {
   /* ---------- Камеры (страницы с трансляциями открываются в Safari) ---------- */
   // [город, что видно, адрес страницы, смещение пояса от UTC]
   var CAMS = [
+    ['Петербург', 'Дворцовая площадь', 'https://xn--80ajm4ad8a.xn--80asehdb/smotret-palace-square', 3],
     ['Владивосток', 'Площадь Борцов Революции и бухта Золотой Рог', 'https://webcams.org.ru/eng-live-revolution-fighters-sq.html', 10],
     ['Севастополь', 'Корниловская набережная, памятник затопленным кораблям', 'https://webcams.org.ru/eng-live-sevastopol-symbol.html', 3]
   ];
@@ -889,6 +913,100 @@ window.onerror = function (msg, url, line) {
     }
     $('camList').innerHTML = html;
   }
+
+  /* ---------- Аудиокниги (LibriVox, общественное достояние; каталог — audiobooks.json) ---------- */
+  var books = load('kt_books', null), bookState = load('kt_bookstate', null), curBook = null, curCh = 0, pendingSeek = 0;
+  var audio = $('audio');
+  function findBook(id) {
+    var list = books && books.books ? books.books : [], k;
+    for (k = 0; k < list.length; k++) { if (list[k].id === id) { return list[k]; } }
+    return null;
+  }
+  // В новых браузерах play() возвращает обещание — гасим его ошибку; в iOS 9 возвращает undefined
+  function safePlay() { try { var pr = audio.play(); if (pr && pr['catch']) { pr['catch'](function () {}); } } catch (e) {} }
+  function fmtT(sec) { sec = Math.floor(sec || 0); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s2 = sec % 60;
+    return (h ? h + ':' + pad(m) : m) + ':' + pad(s2); }
+  function fetchBooks() {
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', 'audiobooks.json?_=' + Math.floor(Date.now() / 3600000), true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        if (x.status === 200) { try { books = JSON.parse(x.responseText); save('kt_books', books); } catch (e) {} }
+        if (bookState && !curBook) { curBook = bookState.id; curCh = bookState.ch || 0; }
+        renderBooks(); renderPlayer();
+      };
+      x.send();
+    } catch (e) {}
+  }
+  function saveBookState() {
+    if (!curBook) { return; }
+    bookState = { id: curBook, ch: curCh, pos: Math.floor(audio.currentTime || 0) };
+    save('kt_bookstate', bookState);
+  }
+  var bookOpen = null; // какая книга раскрыта в списке (null — список всех книг)
+  window.openBook = function (id) { bookOpen = id; renderBooks(); };
+  window.closeBook = function () { bookOpen = null; renderBooks(); };
+  function renderBooks() {
+    var html = '', k, list = books && books.books ? books.books : [];
+    if (bookOpen) {
+      var b = findBook(bookOpen);
+      if (b) {
+        html += '<button class="small" onclick="closeBook()">‹ Все книги</button>' +
+          '<div class="book"><div class="bt">' + esc(b.t) + '</div><div class="ba">' + esc(b.a) + ' · ' + b.ch.length + ' ' + plural(b.ch.length, 'глава', 'главы', 'глав') + '</div></div>';
+        for (k = 0; k < b.ch.length; k++) {
+          html += '<div class="book' + (curBook === b.id && curCh === k ? ' cur' : '') + '" onclick="playChapter(\'' + esc(b.id) + '\',' + k + ',0)">' +
+            '<div class="bt">' + (curBook === b.id && curCh === k ? '▶ ' : '') + esc(b.ch[k].t) + '</div></div>';
+        }
+      }
+    } else {
+      if (!list.length) { html = '<div class="empty">&gt; каталог аудиокниг загружается_</div>'; }
+      else { html = '<div class="empty">&gt; ' + list.length + ' бесплатных книг LibriVox (общественное достояние), читают волонтёры_</div>'; }
+      for (k = 0; k < list.length; k++) {
+        html += '<div class="book' + (curBook === list[k].id ? ' cur' : '') + '" onclick="openBook(\'' + esc(list[k].id) + '\')">' +
+          '<div class="bt">' + esc(list[k].t) + '</div><div class="ba">' + esc(list[k].a) + ' · ' + list[k].ch.length + ' ' + plural(list[k].ch.length, 'глава', 'главы', 'глав') + '</div></div>';
+      }
+    }
+    $('bookView').innerHTML = html;
+  }
+  window.playChapter = function (id, ch, pos) {
+    var b = findBook(id);
+    if (!b || !b.ch[ch]) { return; }
+    curBook = id; curCh = ch; pendingSeek = pos || 0;
+    audio.src = b.ch[ch].u;
+    audio.load();
+    safePlay();
+    saveBookState(); renderPlayer(); renderBooks();
+  };
+  window.plToggle = function () {
+    if (!curBook) { return; }
+    if (!audio.src) { playChapter(curBook, curCh, bookState ? bookState.pos : 0); return; } // продолжить с места остановки
+    if (audio.paused) { safePlay(); } else { audio.pause(); saveBookState(); }
+  };
+  window.plSeek = function (d) { try { audio.currentTime = Math.max(0, (audio.currentTime || 0) + d); } catch (e) {} };
+  window.plNext = function () {
+    var b = findBook(curBook);
+    if (b && curCh + 1 < b.ch.length) { playChapter(curBook, curCh + 1, 0); }
+  };
+  function renderPlayer() {
+    var b = curBook ? findBook(curBook) : null;
+    $('player').style.display = b ? 'block' : 'none';
+    if (!b) { return; }
+    $('plTitle').innerHTML = esc(b.a + ' — ' + b.t);
+    $('plChap').innerHTML = esc((curCh + 1) + '/' + b.ch.length + ' · ' + (b.ch[curCh] ? b.ch[curCh].t : ''));
+    $('plPlay').innerHTML = audio.src && !audio.paused ? '❚❚' : '▶';
+    var dur = audio.duration || 0, cur = audio.src ? (audio.currentTime || 0) : (bookState && bookState.id === curBook ? bookState.pos : 0);
+    $('plTime').innerHTML = fmtT(cur) + ' / ' + (dur && isFinite(dur) ? fmtT(dur) : '—');
+    $('plBar').style.width = dur && isFinite(dur) ? (cur / dur * 100).toFixed(1) + '%' : '0';
+  }
+  // Перемотку на сохранённое место делаем, когда стала известна длина главы (иначе iOS её игнорирует)
+  audio.addEventListener('loadedmetadata', function () {
+    if (pendingSeek) { try { audio.currentTime = pendingSeek; } catch (e) {} pendingSeek = 0; }
+  }, false);
+  audio.addEventListener('play', renderPlayer, false);
+  audio.addEventListener('pause', renderPlayer, false);
+  audio.addEventListener('ended', function () { plNext(); }, false); // дальше — следующая глава
+  setInterval(function () { if (audio.src && !audio.paused) { saveBookState(); renderPlayer(); } }, 2000);
 
   window.closeModals = function () {
     var ids = ['remModal', 'customModal', 'noteModal', 'dateModal', 'newsModal'], k;
@@ -912,6 +1030,8 @@ window.onerror = function (msg, url, line) {
 
   function tick() { tickClock(); checkTimers(); checkRems(); }
   renderCams(); setInterval(renderCams, 60000);
+  if (bookState) { curBook = bookState.id; curCh = bookState.ch || 0; }
+  renderBooks(); renderPlayer(); fetchBooks(); setInterval(fetchBooks, 24 * 3600000);
   showTab(tab); renderNotes(); renderTimers(); renderNews(); tick2(); renderWeather();
   setInterval(renderWeather, 5 * 60000); // сдвигать почасовой прогноз
   tick();

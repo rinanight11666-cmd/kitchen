@@ -10,6 +10,8 @@ import re
 import time
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+from html import unescape
 
 OUT = "audiobooks.json"
 MAX_AGE_DAYS = 7
@@ -18,7 +20,7 @@ UA = "Mozilla/5.0 (compatible; kitchen-dashboard/1.0)"
 SEARCH = (
     "https://archive.org/advancedsearch.php?q="
     + urllib.parse.quote("collection:librivoxaudio AND (language:Russian OR language:rus)")
-    + "&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=downloads&sort[]=downloads+desc"
+    + "&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=subject&fl[]=downloads&sort[]=downloads+desc"
     + f"&rows={MAX_BOOKS}&output=json"
 )
 
@@ -32,7 +34,8 @@ def get_json(url):
 def as_text(v):
     if isinstance(v, list):
         v = ", ".join(str(x) for x in v)
-    return re.sub(r"\s+", " ", str(v or "")).strip()
+    v = unescape(re.sub(r"<[^>]+>", " ", str(v or "")))  # в названиях глав встречаются HTML-теги
+    return re.sub(r"\s+", " ", v).strip()
 
 
 def track_no(f):
@@ -59,6 +62,46 @@ def chapters(identifier):
     return out
 
 
+# Только фантастика: по жанру (subject) в каталоге LibriVox / Internet Archive
+SCIFI = re.compile(r"science.?fiction|sci-?fi|фантаст|utopia|утопи", re.I)
+
+# Подкасты с фантастикой: ищем в каталоге Apple Podcasts, он отдаёт официальный адрес RSS-ленты
+PODCAST_LOOKUP_IDS = ["1877655178", "1566778856"]
+PODCAST_TERMS = ["Модель для сборки", "Архив Вечности фантастика", "Фантастические рассказы аудио"]
+MAX_EPISODES = 150
+
+
+def find_podcasts():
+    found = {}
+    urls = [f"https://itunes.apple.com/lookup?id={i}" for i in PODCAST_LOOKUP_IDS]
+    urls += ["https://itunes.apple.com/search?media=podcast&country=ru&limit=5&term=" + urllib.parse.quote(t) for t in PODCAST_TERMS]
+    for u in urls:
+        try:
+            for r in get_json(u).get("results", []):
+                if r.get("feedUrl"):
+                    found[r["feedUrl"]] = (r.get("collectionName", ""), r.get("artistName", ""), r.get("genres", []))
+        except Exception as e:
+            print(f"FAIL podcast search {u}: {e}")
+    for f, (n, a, g) in found.items():
+        print(f"     podcast: {n} | {a} | {g} | {f}")
+    return found
+
+
+def episodes(feed_url):
+    req = urllib.request.Request(feed_url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        root = ET.fromstring(r.read())
+    out = []
+    for item in root.iter("item"):
+        enc = item.find("enclosure")
+        title = item.findtext("title") or ""
+        if enc is not None and enc.get("url") and "audio" in (enc.get("type") or "audio"):
+            out.append({"t": as_text(title), "u": enc.get("url")})
+        if len(out) >= MAX_EPISODES:
+            break
+    return out
+
+
 def main():
     # Возраст берём из самого файла: у файлов после git checkout дата изменения — всегда «сейчас»
     try:
@@ -75,6 +118,10 @@ def main():
         print(f"FAIL audiobooks search: {e}")
         return
     print(f"audiobooks: найдено {len(docs)}")
+    for d in docs:
+        print("     subj:", as_text(d.get("title"))[:50], "|", as_text(d.get("subject"))[:120])
+    docs = [d for d in docs if SCIFI.search(as_text(d.get("subject")) + " " + as_text(d.get("title")))]
+    print(f"audiobooks: из них фантастика: {len(docs)}")
     books = []
     for d in docs:
         try:
@@ -87,9 +134,18 @@ def main():
         title = re.sub(r"\s*\(.*?LibriVox.*?\)\s*$", "", as_text(d.get("title")), flags=re.I)
         books.append({"id": d["identifier"], "t": title, "a": as_text(d.get("creator")), "ch": ch})
     books.sort(key=lambda b: (b["a"], b["t"]))
+    pods = []
+    for feed, (name, author, genres) in find_podcasts().items():
+        try:
+            ep = episodes(feed)
+            print(f"ok   podcast {name}: {len(ep)} выпусков")
+            if ep:
+                pods.append({"id": "pod:" + feed, "t": name, "a": author, "ch": ep, "pod": 1})
+        except Exception as e:
+            print(f"FAIL podcast {name}: {e}")
     with open(OUT, "w", encoding="utf-8") as f:
-        json.dump({"updatedTs": int(time.time()), "books": books}, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"ok   audiobooks: {len(books)} книг")
+        json.dump({"updatedTs": int(time.time()), "pods": pods, "books": books}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"ok   audiobooks: {len(books)} книг, {len(pods)} подкастов")
 
 
 if __name__ == "__main__":
