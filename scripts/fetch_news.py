@@ -23,11 +23,11 @@ FEEDS = {
         ("АиФ Петербург", "https://spb.aif.ru/rss/all.php"),
     ],
     "sci": [
-        # «В мире науки» (sciam.ru). Если адрес ленты не подойдёт, лента ищется на главной странице.
-        # По https сайт отдаёт зарубежным серверам (GitHub) чужой сертификат, поэтому — обычный http.
-        ("В мире науки", "http://sciam.ru/rss"),
-        ("В мире науки", "http://www.sciam.ru/"),
-        ("В мире науки", "http://sciam.ru/"),
+        # «В мире науки»: с 2022 года сайт журнала — v-mire-nauki.ru (старый sciam.ru больше не обновляется).
+        # Сначала ищем RSS; если ленты нет, берём заголовки со страницы новостей.
+        ("В мире науки", "https://v-mire-nauki.ru/rss"),
+        ("В мире науки", "https://v-mire-nauki.ru/news"),
+        ("В мире науки", "http://v-mire-nauki.ru/news"),
     ],
     "tech": [
         ("Хабр", "https://habr.com/ru/rss/news/?fl=ru"),
@@ -106,6 +106,19 @@ def discover(raw, base):
     return None
 
 
+def scrape_links(raw, src):
+    """Заголовки материалов со страницы сайта: ссылки вида /news/details/… и /articles/details/…"""
+    html = raw.decode("utf-8", "ignore")
+    items, seen = [], set()
+    for href, text in re.findall(r'<a[^>]+href=["\']([^"\']*/(?:news|articles)/details/[^"\']+)["\'][^>]*>(.*?)</a>', html, re.I | re.S):
+        title = clean(text)
+        if len(title) < 15 or href in seen:
+            continue
+        seen.add(href)
+        items.append({"t": title, "d": "", "src": src, "ts": 0})
+    return items
+
+
 def load_feed(url, src):
     raw = get(url)
     try:
@@ -116,14 +129,11 @@ def load_feed(url, src):
         pass
     feed_url = discover(raw, url)  # не лента — возможно, HTML-страница со ссылкой на ленту
     if not feed_url:
-        # ВРЕМЕННАЯ ОТЛАДКА: что за страница пришла
-        html = raw.decode("utf-8", "ignore")
-        t = re.search(r"<title>(.*?)</title>", html, re.I | re.S)
-        print("     DEBUG title:", t.group(1).strip()[:100] if t else None, "len", len(html))
-        hrefs = sorted(set(re.findall(r'href=["\']([^"\'#]+)', html)))
-        print("     DEBUG hrefs:", [h for h in hrefs if re.search(r"rss|feed|xml|news|articl|/\d{4}", h, re.I)][:40])
-        print("     DEBUG head:", re.sub(r"\s+", " ", html[:600]))
-        raise ValueError("не лента и ссылки на ленту на странице нет")
+        items = scrape_links(raw, src)  # ленты нет — берём заголовки материалов прямо со страницы
+        if items:
+            print(f"     ленты нет, взято со страницы: {len(items)}")
+            return items
+        raise ValueError("не лента, и ни ленты, ни материалов на странице не найдено")
     print(f"     найдена лента: {feed_url}")
     return parse_feed(get(feed_url), src)
 
