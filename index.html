@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- Без apple-mobile-web-app-capable: в режиме «приложения с экрана Домой» на iOS 9 экран запуска не реагировал на касания,
+     поэтому иконка открывает дашборд в обычном Safari. -->
 <meta name="apple-mobile-web-app-title" content="Кухня">
 <title>Кухня</title>
 <!--
@@ -331,7 +331,7 @@
 </div></div>
 
 <div id="alarm"><div class="k">⚠ ВНИМАНИЕ, ЭКИПАЖ ⚠</div><div class="t" id="alarmText"></div><div class="s" id="alarmSub"></div><button class="primary" onclick="stopAlarm()">Принято</button></div>
-<div id="unlock" style="cursor:pointer" onclick="if (window.unlockAudio) { unlockAudio(); } else { hideUnlock(); }">Запуск систем<small>Коснитесь экрана один раз — iPad разрешит звук сигналов<br>версия 5</small></div>
+<div id="unlock" style="cursor:pointer" onclick="if (window.unlockAudio) { unlockAudio(); } else { hideUnlock(); }">Запуск систем<small>Коснитесь экрана один раз — iPad разрешит звук сигналов<br>версия 6</small></div>
 
 <div id="errbox" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#400;color:#fff;font:14px Menlo,monospace;padding:8px 12px"></div>
 <script>
