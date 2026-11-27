@@ -27,8 +27,6 @@ FEEDS = {
         # поэтому — живые научные издания. Для каждого: адрес ленты, а запасной — главная (лента ищется на ней).
         ("N+1", "https://nplus1.ru/rss"),
         ("N+1", "https://nplus1.ru/"),
-        ("Научная Россия", "https://scientificrussia.ru/rss"),
-        ("Научная Россия", "https://scientificrussia.ru/"),
         ("Наука и жизнь", "https://www.nkj.ru/rss/"),
         ("Наука и жизнь", "https://www.nkj.ru/"),
     ],
