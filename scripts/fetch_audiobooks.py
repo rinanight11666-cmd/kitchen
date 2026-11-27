@@ -67,7 +67,10 @@ SCIFI = re.compile(r"science.?fiction|sci-?fi|фантаст|utopia|утопи",
 
 # Подкасты с фантастикой: ищем в каталоге Apple Podcasts, он отдаёт официальный адрес RSS-ленты
 PODCAST_LOOKUP_IDS = ["1877655178", "1566778856"]
-PODCAST_TERMS = ["Модель для сборки", "Архив Вечности фантастика", "Фантастические рассказы аудио"]
+PODCAST_TERMS = ["Модель для сборки", "Архив Вечности StoryCast", "StoryCast Вне Времени",
+                 "StoryCast Сила Безмолвия", "StoryCast Обретённые Миры"]
+# Берём только проекты с понятным происхождением записей (сами студии/чтецы), а не случайные перезаливы
+ALLOWED = re.compile(r"storycast|модель для сборки|mave", re.I)
 MAX_EPISODES = 150
 
 
@@ -78,7 +81,7 @@ def find_podcasts():
     for u in urls:
         try:
             for r in get_json(u).get("results", []):
-                if r.get("feedUrl"):
+                if r.get("feedUrl") and ALLOWED.search(r.get("artistName", "") + " " + r.get("collectionName", "")):
                     found[r["feedUrl"]] = (r.get("collectionName", ""), r.get("artistName", ""), r.get("genres", []))
         except Exception as e:
             print(f"FAIL podcast search {u}: {e}")
@@ -118,8 +121,6 @@ def main():
         print(f"FAIL audiobooks search: {e}")
         return
     print(f"audiobooks: найдено {len(docs)}")
-    for d in docs:
-        print("     subj:", as_text(d.get("title"))[:50], "|", as_text(d.get("subject"))[:120])
     docs = [d for d in docs if SCIFI.search(as_text(d.get("subject")) + " " + as_text(d.get("title")))]
     print(f"audiobooks: из них фантастика: {len(docs)}")
     books = []

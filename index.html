@@ -246,7 +246,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v12 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v13 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -268,7 +268,7 @@
   <!-- Правая колонка -->
   <div class="col right">
     <div class="tabs">
-      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-cams" onclick="showTab('cams')">Камеры</button><button id="tab-books" onclick="showTab('books')">Книги</button>
+      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-cams" onclick="showTab('cams')">Камеры</button><button id="tab-books" onclick="showTab('books')">Слушать</button>
     </div>
 
     <div class="panel" id="panel-timers">
@@ -303,7 +303,7 @@
         <div class="pc" id="plChap"></div>
         <div class="pbar"><div id="plBar"></div></div>
         <div class="ptime" id="plTime">0:00 / 0:00</div>
-        <button class="small" onclick="plSeek(-30)">−30 с</button><button class="small primary" id="plPlay" onclick="plToggle()">▶</button><button class="small" onclick="plSeek(30)">+30 с</button><button class="small" onclick="plNext()">След. глава</button><button class="small" onclick="openBook(curBook)">Главы</button>
+        <button class="small" onclick="plSeek(-30)">−30 с</button><button class="small primary" id="plPlay" onclick="plToggle()">▶</button><button class="small" onclick="plSeek(30)">+30 с</button><button class="small" onclick="plNext()">Дальше ⏭</button><button class="small" onclick="openBook(curBook)">Список</button>
       </div>
       <div id="bookView"></div>
       <audio id="audio" preload="none"></audio>
@@ -917,8 +917,10 @@ window.onerror = function (msg, url, line) {
   /* ---------- Аудиокниги (LibriVox, общественное достояние; каталог — audiobooks.json) ---------- */
   var books = load('kt_books', null), bookState = load('kt_bookstate', null), curBook = null, curCh = 0, pendingSeek = 0;
   var audio = $('audio');
+  // Сначала подкасты с фантастикой, потом книги LibriVox
+  function allBooks() { return books ? (books.pods || []).concat(books.books || []) : []; }
   function findBook(id) {
-    var list = books && books.books ? books.books : [], k;
+    var list = allBooks(), k;
     for (k = 0; k < list.length; k++) { if (list[k].id === id) { return list[k]; } }
     return null;
   }
@@ -948,12 +950,12 @@ window.onerror = function (msg, url, line) {
   window.openBook = function (id) { bookOpen = id; renderBooks(); };
   window.closeBook = function () { bookOpen = null; renderBooks(); };
   function renderBooks() {
-    var html = '', k, list = books && books.books ? books.books : [];
+    var html = '', k, list = allBooks();
     if (bookOpen) {
       var b = findBook(bookOpen);
       if (b) {
         html += '<button class="small" onclick="closeBook()">‹ Все книги</button>' +
-          '<div class="book"><div class="bt">' + esc(b.t) + '</div><div class="ba">' + esc(b.a) + ' · ' + b.ch.length + ' ' + plural(b.ch.length, 'глава', 'главы', 'глав') + '</div></div>';
+          '<div class="book"><div class="bt">' + esc(b.t) + '</div><div class="ba">' + esc(b.a) + ' · ' + b.ch.length + ' ' + (b.pod ? plural(b.ch.length, 'выпуск', 'выпуска', 'выпусков') + ', новые сверху' : plural(b.ch.length, 'глава', 'главы', 'глав')) + '</div></div>';
         for (k = 0; k < b.ch.length; k++) {
           html += '<div class="book' + (curBook === b.id && curCh === k ? ' cur' : '') + '" onclick="playChapter(\'' + esc(b.id) + '\',' + k + ',0)">' +
             '<div class="bt">' + (curBook === b.id && curCh === k ? '▶ ' : '') + esc(b.ch[k].t) + '</div></div>';
@@ -961,10 +963,10 @@ window.onerror = function (msg, url, line) {
       }
     } else {
       if (!list.length) { html = '<div class="empty">&gt; каталог аудиокниг загружается_</div>'; }
-      else { html = '<div class="empty">&gt; ' + list.length + ' бесплатных книг LibriVox (общественное достояние), читают волонтёры_</div>'; }
+      else { html = '<div class="empty">&gt; фантастика: подкасты «Модель для сборки» и StoryCast_</div>'; }
       for (k = 0; k < list.length; k++) {
         html += '<div class="book' + (curBook === list[k].id ? ' cur' : '') + '" onclick="openBook(\'' + esc(list[k].id) + '\')">' +
-          '<div class="bt">' + esc(list[k].t) + '</div><div class="ba">' + esc(list[k].a) + ' · ' + list[k].ch.length + ' ' + plural(list[k].ch.length, 'глава', 'главы', 'глав') + '</div></div>';
+          '<div class="bt">' + esc(list[k].t) + '</div><div class="ba">' + esc(list[k].a) + ' · ' + list[k].ch.length + ' ' + (list[k].pod ? plural(list[k].ch.length, 'выпуск', 'выпуска', 'выпусков') : plural(list[k].ch.length, 'глава', 'главы', 'глав')) + '</div></div>';
       }
     }
     $('bookView').innerHTML = html;
