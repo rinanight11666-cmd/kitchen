@@ -181,11 +181,20 @@
   .sub button.on { color: #1a0b00; background: #ffb347; border-color: #ffcf85; }
   .ticker {
     position: fixed; z-index: 3; left: 20px; width: 472px; bottom: 14px; height: 82px; overflow: hidden;
-    border: 1px solid rgba(255,60,200,.5); background: rgba(10,4,25,.82); padding: 8px 12px; border-radius: 3px;
+    border: 1px solid rgba(255,60,200,.5); background: #0b0618; padding: 8px 12px; border-radius: 3px;
     box-shadow: 0 0 10px rgba(255,60,200,.3); -webkit-box-shadow: 0 0 10px rgba(255,60,200,.3);
   }
   .ticker .k { font-family: "Menlo", "Courier New", monospace; font-size: 11px; letter-spacing: 2px; color: #ff7ad9; }
   .ticker .h { font-size: 17px; line-height: 1.25; color: #ffd9a0; margin-top: 3px; max-height: 44px; overflow: hidden; }
+
+  .col.right { padding-bottom: 110px; }
+  .quote {
+    position: fixed; z-index: 3; right: 20px; width: 472px; bottom: 14px; height: 82px; overflow: hidden;
+    border: 1px solid rgba(0,229,255,.5); background: #0b0618; padding: 8px 12px; border-radius: 3px;
+    box-shadow: 0 0 10px rgba(0,229,255,.3); -webkit-box-shadow: 0 0 10px rgba(0,229,255,.3);
+  }
+  .quote .k { font-family: "Menlo", "Courier New", monospace; font-size: 11px; letter-spacing: 2px; color: #5ff3ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quote .q { font-size: 17px; line-height: 1.25; color: #ffd9a0; margin-top: 3px; max-height: 44px; overflow: hidden; }
 
   /* ---------- Сигнал ---------- */
   #alarm {
@@ -242,7 +251,7 @@
   </div>
 
   <!-- Правая колонка -->
-  <div class="col">
+  <div class="col right">
     <div class="tabs">
       <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button>
     </div>
@@ -274,6 +283,11 @@
       <div id="newsList"></div>
     </div>
   </div>
+</div>
+
+<div class="quote" onclick="nextQuote()">
+  <div class="k" id="quoteK">ЦИТАТА ДНЯ</div>
+  <div class="q" id="quoteQ"></div>
 </div>
 
 <!-- Окна -->
@@ -793,6 +807,40 @@
     } catch (e) {}
   }
 
+  /* ---------- Цитата дня (короткие цитаты из фантастики 80-х, перевод свой) ---------- */
+  var QUOTES = [
+    ['Я вернусь.', 'Терминатор', 1984],
+    ['Дороги? Там, куда мы направляемся, дороги не нужны.', 'Назад в будущее', 1985],
+    ['1,21 гигаватта!', 'Назад в будущее', 1985],
+    ['Великий Скотт!', 'Назад в будущее', 1985],
+    ['Все эти мгновения затеряются во времени, как слёзы в дожде.', 'Бегущий по лезвию', 1982],
+    ['Делай. Или не делай. Не надо пытаться.', 'Империя наносит ответный удар', 1980],
+    ['Инопланетянин звонить домой.', 'Инопланетянин', 1982],
+    ['Они приходят в основном ночью. В основном.', 'Чужие', 1986],
+    ['Странная игра. Единственный выигрышный ход — не играть.', 'Военные игры', 1983],
+    ['Живым или мёртвым, ты пойдёшь со мной.', 'Робокоп', 1987],
+    ['Не скрещивайте потоки.', 'Охотники за привидениями', 1984],
+    ['Останется только один.', 'Горец', 1986],
+    ['Номер пять жив!', 'Короткое замыкание', 1986],
+    ['Никогда не кормите их после полуночи.', 'Гремлины', 1984],
+    ['Если оно истекает кровью, его можно убить.', 'Хищник', 1987],
+    ['Скрипач не нужен, родной.', 'Кин-дза-дза!', 1986],
+    ['Если у общества нет цветовой дифференциации штанов, то нет цели!', 'Кин-дза-дза!', 1986]
+  ];
+  var quoteI = -1;
+  function showQuote(i) {
+    quoteI = i % QUOTES.length;
+    var q = QUOTES[quoteI];
+    $('quoteQ').innerHTML = '«' + esc(q[0]) + '»';
+    $('quoteK').innerHTML = 'ЦИТАТА ДНЯ · ' + esc(q[1]).toUpperCase() + ', ' + q[2];
+  }
+  // «Случайная», но одна на весь день: номер выбирается по дате; касание — другая цитата
+  function quoteOfDay() {
+    var p = parseYmd(today()), seed = p.y * 372 + p.m * 31 + p.d;
+    showQuote((seed * 7919) % QUOTES.length);
+  }
+  window.nextQuote = function () { showQuote(quoteI + 1 + Math.floor(Math.random() * (QUOTES.length - 1))); };
+
   window.closeModals = function () {
     var ids = ['remModal', 'customModal', 'noteModal', 'dateModal', 'newsModal'], k;
     for (k = 0; k < ids.length; k++) { $(ids[k]).className = 'modal'; }
@@ -809,7 +857,7 @@
       lastDay = today();
       var ds = DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
       $('date').innerHTML = ds;
-      renderRems(); renderUpcoming(); renderCal();
+      renderRems(); renderUpcoming(); renderCal(); quoteOfDay();
     }
   }
 
