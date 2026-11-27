@@ -331,8 +331,21 @@
 </div></div>
 
 <div id="alarm"><div class="k">⚠ ВНИМАНИЕ, ЭКИПАЖ ⚠</div><div class="t" id="alarmText"></div><div class="s" id="alarmSub"></div><button class="primary" onclick="stopAlarm()">Принято</button></div>
-<div id="unlock" onclick="unlockAudio()">Запуск систем<small>Коснитесь экрана один раз — iPad разрешит звук сигналов</small></div>
+<div id="unlock" style="cursor:pointer" onclick="if (window.unlockAudio) { unlockAudio(); } else { hideUnlock(); }">Запуск систем<small>Коснитесь экрана один раз — iPad разрешит звук сигналов</small></div>
 
+<div id="errbox" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#400;color:#fff;font:14px Menlo,monospace;padding:8px 12px"></div>
+<script>
+// Страховка: если основной код не запустится, экран «Запуск систем» всё равно убирается,
+// а текст ошибки показывается внизу — его можно сфотографировать.
+window.onerror = function (msg, url, line) {
+  var b = document.getElementById('errbox');
+  if (b) { b.style.display = 'block'; b.innerHTML = 'Ошибка: ' + msg + ' (строка ' + line + ')'; }
+};
+function hideUnlock() { var u = document.getElementById('unlock'); if (u) { u.style.display = 'none'; } }
+document.getElementById('unlock').addEventListener('touchend', function () {
+  if (window.unlockAudio) { window.unlockAudio(); } else { hideUnlock(); }
+}, false);
+</script>
 <script>
 (function () {
   'use strict';
@@ -785,7 +798,8 @@
       var td = today(), di = 0, k;
       for (k = 0; k < w.daily.time.length; k++) { if (w.daily.time[k] === td) { di = k; } }
       var rise = String(w.daily.sunrise[di]).substr(11, 5), set = String(w.daily.sunset[di]).substr(11, 5);
-      function isNight(hhmm) { return hhmm < rise || hhmm >= set; }
+      // Не «function isNight» внутри блока: старый Safari в строгом режиме считает это ошибкой
+      var isNight = function (hhmm) { return hhmm < rise || hhmm >= set; };
       var n0 = mskNow(), c = w.current, cw = wmo(c.weather_code, isNight(pad(n0.getHours()) + ':' + pad(n0.getMinutes())));
       var html = '<div class="now"><b>' + deg(c.temperature_2m) + '</b>' + cw[0] + ' ' + cw[1] +
         ' · ветер ' + Math.round(c.wind_speed_10m) + ' м/с</div>' +
