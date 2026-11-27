@@ -138,7 +138,7 @@
 
   /* ---------- Вкладки ---------- */
   .tabs { margin-bottom: 12px; white-space: nowrap; }
-  .tabs button { margin: 0 2px 0 0; height: 44px; font-size: 12px; padding: 0 6px; letter-spacing: 1px; }
+  .tabs button { margin: 0 3px 0 0; height: 44px; font-size: 13px; padding: 0 9px; letter-spacing: 1px; }
   .player { border: 1px solid rgba(255,179,71,.6); border-radius: 3px; background: #0b0618; padding: 10px 12px 4px; margin-bottom: 10px;
     box-shadow: 0 0 10px rgba(255,150,40,.3); -webkit-box-shadow: 0 0 10px rgba(255,150,40,.3); }
   .player .pt { font-size: 18px; color: #ffb347; text-shadow: 0 0 6px rgba(255,150,40,.6); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -150,10 +150,6 @@
   .book .bt { font-size: 18px; color: #ffd9a0; line-height: 1.25; }
   .book .ba { font-family: "Menlo", "Courier New", monospace; font-size: 12px; color: #b9a7ff; margin-top: 2px; }
   .book.cur .bt { color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.6); }
-  a.cam { display: block; text-decoration: none; margin-bottom: 10px; padding: 14px 14px; border: 1px solid rgba(0,229,255,.45); border-left: 3px solid #ff7ad9; border-radius: 3px; background: rgba(10,6,30,.75); }
-  a.cam .n { font-family: "Futura", sans-serif; font-size: 22px; letter-spacing: 3px; text-transform: uppercase; color: #5ff3ff; text-shadow: 0 0 6px rgba(0,229,255,.7); }
-  a.cam .d { font-size: 16px; color: #ffd9a0; margin-top: 4px; }
-  a.cam .t { font-family: "Menlo", "Courier New", monospace; font-size: 13px; color: #b9a7ff; margin-top: 4px; }
   .tabs button.on { color: #1a0b00; background: #5ff3ff; box-shadow: 0 0 14px rgba(0,229,255,.7); -webkit-box-shadow: 0 0 14px rgba(0,229,255,.7); }
   .panel { display: none; }
   .panel.on { display: block; }
@@ -246,7 +242,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v14 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v15 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -268,7 +264,7 @@
   <!-- Правая колонка -->
   <div class="col right">
     <div class="tabs">
-      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-cams" onclick="showTab('cams')">Камеры</button><button id="tab-books" onclick="showTab('books')">Слушать</button>
+      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-books" onclick="showTab('books')">Слушать</button>
     </div>
 
     <div class="panel" id="panel-timers">
@@ -290,11 +286,6 @@
       <div class="dayttl" id="dayTitle"></div>
       <div id="dayEvents"></div>
       <button class="primary" onclick="openDate()">+ Важная дата</button>
-    </div>
-
-    <div class="panel" id="panel-cams">
-      <div class="empty">&gt; трансляции открываются в Safari. Чтобы вернуться, нажмите Home и снова откройте дашборд_</div>
-      <div id="camList"></div>
     </div>
 
     <div class="panel" id="panel-books">
@@ -406,7 +397,7 @@ window.onerror = function (msg, url, line) {
   function plural(n, a, b, c) { var n10 = n % 10, n100 = n % 100; return n10 === 1 && n100 !== 11 ? a : (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20) ? b : c); }
 
   /* ---------- Вкладки ---------- */
-  var TABS = ['timers', 'notes', 'cal', 'news', 'cams', 'books'];
+  var TABS = ['timers', 'notes', 'cal', 'news', 'books'];
   var tab = load('kt_tab', 'timers');
   window.showTab = function (name) {
     for (var k = 0; k < TABS.length; k++) {
@@ -897,23 +888,6 @@ window.onerror = function (msg, url, line) {
   }
   window.nextQuote = function () { showQuote(quoteI + 1 + Math.floor(Math.random() * (QUOTES.length - 1))); };
 
-  /* ---------- Камеры (страницы с трансляциями открываются в Safari) ---------- */
-  // [город, что видно, адрес страницы, смещение пояса от UTC]
-  var CAMS = [
-    ['Петербург', 'Дворцовая площадь', 'https://xn--80ajm4ad8a.xn--80asehdb/smotret-palace-square', 3],
-    ['Владивосток', 'Площадь Борцов Революции и бухта Золотой Рог', 'https://webcams.org.ru/eng-live-revolution-fighters-sq.html', 10],
-    ['Севастополь', 'Корниловская набережная, памятник затопленным кораблям', 'https://webcams.org.ru/eng-live-sevastopol-symbol.html', 3]
-  ];
-  function renderCams() {
-    var html = '', k;
-    for (k = 0; k < CAMS.length; k++) {
-      var c = CAMS[k], t = tzNow(c[3]);
-      html += '<a class="cam" href="' + esc(c[2]) + '" target="_blank"><div class="n">▶ ' + esc(c[0]) + '</div>' +
-        '<div class="d">' + esc(c[1]) + '</div><div class="t">местное время ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + '</div></a>';
-    }
-    $('camList').innerHTML = html;
-  }
-
   /* ---------- Аудиокниги (LibriVox, общественное достояние; каталог — audiobooks.json) ---------- */
   var books = load('kt_books', null), bookState = load('kt_bookstate', null), curBook = null, curCh = 0, pendingSeek = 0;
   var audio = $('audio');
@@ -1034,7 +1008,6 @@ window.onerror = function (msg, url, line) {
   }
 
   function tick() { tickClock(); checkTimers(); checkRems(); }
-  renderCams(); setInterval(renderCams, 60000);
   if (bookState) { curBook = bookState.id; curCh = bookState.ch || 0; }
   renderBooks(); renderPlayer(); fetchBooks(); setInterval(fetchBooks, 24 * 3600000);
   showTab(tab); renderNotes(); renderTimers(); renderNews(); tick2(); renderWeather();
