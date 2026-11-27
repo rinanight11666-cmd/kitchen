@@ -39,7 +39,8 @@ jobs:
           git config user.name "news-bot"
           git config user.email "news-bot@users.noreply.github.com"
           git add news.json audiobooks.json certs 2>/dev/null || git add news.json
-          git diff --cached --quiet || (git commit -m "Обновить новости и погоду" && git push)
+          # Если в репозитории уже есть более свежие изменения — подтягиваем их; сбой отправки не мешает публикации сайта
+          git diff --cached --quiet || (git commit -m "Обновить новости и погоду" && (git pull --rebase -X theirs origin main && git push || echo "push не удался, сайт всё равно публикуется"))
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
