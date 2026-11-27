@@ -244,7 +244,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v16 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v17 · СВЯЗЬ <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -359,7 +359,7 @@
   <div style="margin-top:14px"><button class="primary" onclick="closeModals()">Закрыть</button></div>
 </div></div>
 
-<div id="alarm"><div class="k">⚠ ВНИМАНИЕ, ЭКИПАЖ ⚠</div><div class="t" id="alarmText"></div><div class="s" id="alarmSub"></div><button class="primary" onclick="stopAlarm()">Принято</button></div>
+<div id="alarm"><div class="k">⚠ ВНИМАНИЕ, КАПИТАН ⚠</div><div class="t" id="alarmText"></div><div class="s" id="alarmSub"></div><button class="primary" onclick="stopAlarm()">Принято</button></div>
 
 <div id="errbox" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#400;color:#fff;font:14px Menlo,monospace;padding:8px 12px"></div>
 <script>
@@ -444,7 +444,7 @@ window.onerror = function (msg, url, line) {
   };
   document.addEventListener('touchend', function () { window.unlockAudio(); }, false);
   document.addEventListener('click', function () { window.unlockAudio(); }, false);
-  window.testSound = function () { window.unlockAudio(); beep(); speak('Проверка звука'); };
+  window.testSound = function () { window.unlockAudio(); beep(); setTimeout(function () { speak('Внимание, капитан!'); }, 600); };
   // Сигнал «бортового компьютера»: восходящее арпеджио
   function beep() {
     if (!ctx) { return; }
@@ -478,9 +478,16 @@ window.onerror = function (msg, url, line) {
     $('alarmText').innerHTML = esc(a.t);
     $('alarmSub').innerHTML = esc(a.s);
     $('alarm').className = 'on';
-    speak(a.t); beep();
+    // Сигнал: писк бортового компьютера и голос «Внимание, капитан!»; в первый раз — ещё и что случилось.
+    // Повторяется каждые 6 секунд, пока не нажата «Принято».
+    var first = true;
+    var cycle = function () {
+      beep();
+      setTimeout(function () { speak(first ? 'Внимание, капитан! ' + a.t : 'Внимание, капитан!'); first = false; }, 600);
+    };
     clearInterval(beepTimer);
-    beepTimer = setInterval(beep, 1500);
+    cycle();
+    beepTimer = setInterval(cycle, 6000);
   }
   window.stopAlarm = function () {
     clearInterval(beepTimer);
