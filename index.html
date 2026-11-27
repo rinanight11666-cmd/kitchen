@@ -242,7 +242,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v20 · СВЯЗЬ <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v21 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -346,6 +346,19 @@
   <div style="margin-top:8px"><button class="primary" onclick="saveDate()">Сохранить</button><button onclick="closeModals()">Отмена</button></div>
 </div></div>
 
+<div class="modal" id="syncModal"><div class="box">
+  <h2 style="margin-top:0">Синхронизация устройств</h2>
+  <div class="newsbody" style="font-size:16px;max-height:none">
+    Заметки, напоминания и важные даты будут одинаковыми на всех устройствах, где введён этот ключ.
+    Данные хранятся в приватном гисте «kitchen-dashboard-data» в вашем GitHub. Ключ хранится только на этом устройстве.<br><br>
+    Ключ: GitHub → Settings → Developer settings → Personal access tokens → <b>Tokens (classic)</b> →
+    Generate new token (classic), отметить только <b>gist</b>, срок — No expiration.
+  </div>
+  <input type="text" id="syncToken" placeholder="ghp_…" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:12px">
+  <div class="empty" id="syncInfo"></div>
+  <div><button class="primary" onclick="saveSync()">Подключить</button><button onclick="syncNow()">Синхронизировать</button><button class="danger" onclick="offSync()">Отключить</button><button onclick="closeModals()">Закрыть</button></div>
+</div></div>
+
 <div class="modal" id="newsModal"><div class="box">
   <div class="topline" id="nmMeta"></div>
   <h2 style="margin:8px 0 12px;font-size:20px;letter-spacing:1px;text-transform:none" id="nmTitle"></h2>
@@ -393,6 +406,8 @@ window.onerror = function (msg, url, line) {
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function today() { return ymd(mskNow()); }
   function parseYmd(s) { var p = String(s).split('-'); return { y: +p[0], m: +p[1] - 1, d: +p[2] }; }
+  // Уникальный номер записи: время + случайное число — чтобы записи с разных устройств не совпали
+  function newId() { return Date.now() * 100 + Math.floor(Math.random() * 100); }
   function maxId(list) { var m = 0, k; for (k = 0; k < list.length; k++) { if (list[k].id > m) { m = list[k].id; } } return m + 1; }
   function plural(n, a, b, c) { var n10 = n % 10, n100 = n % 100; return n10 === 1 && n100 !== 11 ? a : (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20) ? b : c); }
 
@@ -566,7 +581,7 @@ window.onerror = function (msg, url, line) {
   /* ---------- Напоминания ---------- */
   // {id, text, time:'HH:MM', daily, last:'YYYY-MM-DD' — когда последний раз сработало}
   var rems = load('kt_rems', []), remId = maxId(rems);
-  function saveRems() { save('kt_rems', rems); }
+  function saveRems() { save('kt_rems', rems); syncSoon(); }
   window.openRem = function () {
     var d = mskNow(30 * 60000);
     $('remText').value = ''; $('remTime').value = pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -578,11 +593,11 @@ window.onerror = function (msg, url, line) {
     if (!text || !/^\d\d:\d\d/.test(time)) { return; }
     time = time.substr(0, 5);
     var now = mskNow(), hhmm = pad(now.getHours()) + ':' + pad(now.getMinutes());
-    rems.push({ id: remId++, text: text, time: time, daily: $('remDaily').checked, last: time <= hhmm ? today() : '' });
+    rems.push({ id: newId(), text: text, time: time, daily: $('remDaily').checked, last: time <= hhmm ? today() : '', u: Date.now() });
     saveRems(); renderRems(); closeModals();
   };
   window.delRem = function (id) {
-    for (var k = 0; k < rems.length; k++) { if (rems[k].id === id) { rems.splice(k, 1); break; } }
+    for (var k = 0; k < rems.length; k++) { if (rems[k].id === id) { tomb('rems', id); rems.splice(k, 1); break; } }
     saveRems(); renderRems();
   };
   function renderRems() {
@@ -605,7 +620,7 @@ window.onerror = function (msg, url, line) {
       if (r.time <= hhmm && r.last !== td) {
         fire(r.text, 'Напоминание · ' + r.time);
         changed = true;
-        if (r.daily) { r.last = td; } else { rems.splice(k, 1); }
+        if (r.daily) { r.last = td; r.u = Date.now(); } else { tomb('rems', r.id); rems.splice(k, 1); }
       }
     }
     if (changed) { saveRems(); renderRems(); }
@@ -614,7 +629,7 @@ window.onerror = function (msg, url, line) {
   /* ---------- Заметки ---------- */
   var notes = load('kt_notes', []), noteId = maxId(notes), editNote = 0, noteColor = 0;
   var SW = ['#ffb347', '#ff7ad9', '#7dff9b', '#5ff3ff', '#fff27a', '#b9a7ff'];
-  function saveNotes() { save('kt_notes', notes); }
+  function saveNotes() { save('kt_notes', notes); syncSoon(); }
   function findNote(id) { for (var k = 0; k < notes.length; k++) { if (notes[k].id === id) { return k; } } return -1; }
   function renderSwatches() {
     var html = '', k;
@@ -637,13 +652,13 @@ window.onerror = function (msg, url, line) {
   window.saveNote = function () {
     var text = trim($('noteText').value), k = findNote(editNote);
     if (!text) { return; }
-    if (k >= 0) { notes[k].text = text; notes[k].color = noteColor; }
-    else { notes.push({ id: noteId++, text: text, color: noteColor }); }
+    if (k >= 0) { notes[k].text = text; notes[k].color = noteColor; notes[k].u = Date.now(); }
+    else { notes.push({ id: newId(), text: text, color: noteColor, u: Date.now() }); }
     saveNotes(); renderNotes(); closeModals();
   };
   window.delNote = function () {
     var k = findNote(editNote);
-    if (k >= 0) { notes.splice(k, 1); }
+    if (k >= 0) { tomb('notes', notes[k].id); notes.splice(k, 1); }
     saveNotes(); renderNotes(); closeModals();
   };
   function renderNotes() {
@@ -659,7 +674,7 @@ window.onerror = function (msg, url, line) {
   // {id, text, date:'YYYY-MM-DD', yearly, icon}
   var dates = load('kt_dates', []), dateId = maxId(dates), dateIcon = ICONS[0];
   var now0 = mskNow(), calY = now0.getFullYear(), calM = now0.getMonth(), selDay = today();
-  function saveDates() { save('kt_dates', dates); }
+  function saveDates() { save('kt_dates', dates); syncSoon(); }
   function eventsOn(y, m, d) {
     var res = [], k;
     for (k = 0; k < dates.length; k++) {
@@ -739,7 +754,7 @@ window.onerror = function (msg, url, line) {
   window.saveDate = function () {
     var text = trim($('dText').value), d = $('dDate').value;
     if (!text || !/^\d{4}-\d\d-\d\d$/.test(d)) { return; }
-    dates.push({ id: dateId++, text: text, date: d, yearly: $('dYearly').checked, icon: dateIcon });
+    dates.push({ id: newId(), text: text, date: d, yearly: $('dYearly').checked, icon: dateIcon, u: Date.now() });
     // Показать добавленный день (для ежегодной даты — в этом году)
     var p = parseYmd(d), curY = mskNow().getFullYear();
     calY = $('dYearly').checked ? Math.max(p.y, curY) : p.y;
@@ -748,9 +763,124 @@ window.onerror = function (msg, url, line) {
     saveDates(); renderCal(); renderUpcoming(); closeModals();
   };
   window.delDate = function (id) {
-    for (var k = 0; k < dates.length; k++) { if (dates[k].id === id) { dates.splice(k, 1); break; } }
+    for (var k = 0; k < dates.length; k++) { if (dates[k].id === id) { tomb('dates', id); dates.splice(k, 1); break; } }
     saveDates(); renderCal(); renderUpcoming();
   };
+
+  /* ---------- Синхронизация между устройствами (приватный гист на GitHub) ---------- */
+  // Заметки, напоминания и важные даты хранятся в localStorage каждого браузера. Чтобы компьютер и iPad
+  // видели одно и то же, они раз в минуту и после каждого изменения сверяются с приватным гистом
+  // «kitchen-dashboard-data» в GitHub-аккаунте владельца. Ключ доступа (токен с правом gist) хранится
+  // только на самом устройстве и вводится один раз. Удалённые записи помнятся в «надгробиях» (tombs),
+  // чтобы при слиянии не воскресали. При конфликте побеждает более позднее изменение (поле u).
+  var SYNC_DESC = 'kitchen-dashboard-data', SYNC_FILE = 'kitchen-data.json';
+  var sync = load('kt_sync', null), tombs = load('kt_tomb', {}), syncTimer = null, syncBusy = false;
+  function tomb(kind, id) { tombs[kind + ':' + id] = Date.now(); save('kt_tomb', tombs); }
+  // Разовый перевод старых записей (номера 1, 2, 3…) на уникальные номера — иначе при слиянии
+  // «заметка 1» с компьютера и «заметка 1» с iPad считались бы одной записью
+  (function () {
+    if (load('kt_idmig', 0)) { return; }
+    var lists = [rems, notes, dates], i, k;
+    for (i = 0; i < lists.length; i++) {
+      for (k = 0; k < lists[i].length; k++) { if (lists[i][k].id < 1e12) { lists[i][k].id = newId() + k; } }
+    }
+    save('kt_rems', rems); save('kt_notes', notes); save('kt_dates', dates); save('kt_idmig', 1);
+  })();
+  // Сравнение данных без учёта порядка ключей и записей
+  function canon(v) {
+    var k, keys, out;
+    if (v === null || typeof v !== 'object') { return JSON.stringify(v); }
+    if (v instanceof Array) {
+      out = []; for (k = 0; k < v.length; k++) { out.push(canon(v[k])); }
+      out.sort(); return '[' + out.join(',') + ']';
+    }
+    keys = []; for (k in v) { if (v.hasOwnProperty(k)) { keys.push(k); } }
+    keys.sort(); out = [];
+    for (k = 0; k < keys.length; k++) { out.push(JSON.stringify(keys[k]) + ':' + canon(v[keys[k]])); }
+    return '{' + out.join(',') + '}';
+  }
+  function mergeList(kind, a, b, tb) {
+    var map = {}, res = [], k, id, all = (a || []).concat(b || []);
+    for (k = 0; k < all.length; k++) {
+      id = all[k].id;
+      if (!map[id] || (all[k].u || 0) > (map[id].u || 0)) { map[id] = all[k]; }
+    }
+    for (id in map) {
+      if (map.hasOwnProperty(id) && !(tb[kind + ':' + id] && tb[kind + ':' + id] >= (map[id].u || 0))) { res.push(map[id]); }
+    }
+    res.sort(function (x, y) { return x.id - y.id; });
+    return res;
+  }
+  function setSyncStatus(t) { $('syncState').innerHTML = t; $('syncInfo').innerHTML = '&gt; ' + t; }
+  function api(method, path, body, cb) {
+    try {
+      var x = new XMLHttpRequest();
+      x.open(method, 'https://api.github.com' + path + (method === 'GET' ? (path.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now() : ''), true);
+      x.setRequestHeader('Authorization', 'token ' + sync.token);
+      x.setRequestHeader('Accept', 'application/vnd.github+json');
+      if (body) { x.setRequestHeader('Content-Type', 'application/json'); }
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        var data = null; try { data = JSON.parse(x.responseText); } catch (e) {}
+        cb(x.status >= 200 && x.status < 300 ? null : (x.status === 401 ? 'неверный ключ' : (x.status || 'нет связи')), data);
+      };
+      x.send(body ? JSON.stringify(body) : null);
+    } catch (e) { cb('ошибка', null); }
+  }
+  function localData() { return { notes: notes, rems: rems, dates: dates, tomb: tombs }; }
+  function applyMerged(m) {
+    rems = m.rems; notes = m.notes; dates = m.dates; tombs = m.tomb;
+    save('kt_rems', rems); save('kt_notes', notes); save('kt_dates', dates); save('kt_tomb', tombs);
+    renderRems(); renderNotes(); renderCal(); renderUpcoming();
+  }
+  function findGist(cb) {
+    if (sync.gist) { cb(null); return; }
+    api('GET', '/gists?per_page=100', null, function (err, list) {
+      if (err) { cb(err); return; }
+      for (var k = 0; list && k < list.length; k++) {
+        if (list[k].description === SYNC_DESC) { sync.gist = list[k].id; save('kt_sync', sync); cb(null); return; }
+      }
+      var files = {}; files[SYNC_FILE] = { content: JSON.stringify(localData()) };
+      api('POST', '/gists', { description: SYNC_DESC, 'public': false, files: files }, function (err2, g) {
+        if (err2 || !g) { cb(err2 || 'не создан'); return; }
+        sync.gist = g.id; save('kt_sync', sync); cb(null);
+      });
+    });
+  }
+  window.syncNow = function () {
+    if (!sync || !sync.token || syncBusy) { return; }
+    syncBusy = true; setSyncStatus('СИНХР…');
+    var fail = function (err) { syncBusy = false; setSyncStatus('СИНХР ✕ (' + err + ')'); };
+    findGist(function (err) {
+      if (err) { fail(err); return; }
+      api('GET', '/gists/' + sync.gist, null, function (err2, g) {
+        if (err2 || !g || !g.files || !g.files[SYNC_FILE]) { fail(err2 || 'нет файла'); return; }
+        var remote = {}; try { remote = JSON.parse(g.files[SYNC_FILE].content) || {}; } catch (e) {}
+        var tb = {}, k, i, src = [tombs, remote.tomb || {}];
+        for (i = 0; i < src.length; i++) { for (k in src[i]) { if (src[i].hasOwnProperty(k) && (!tb[k] || src[i][k] > tb[k])) { tb[k] = src[i][k]; } } }
+        var m = { notes: mergeList('notes', notes, remote.notes, tb), rems: mergeList('rems', rems, remote.rems, tb),
+                  dates: mergeList('dates', dates, remote.dates, tb), tomb: tb };
+        if (canon(m) !== canon(localData())) { applyMerged(m); }
+        var done = function () { syncBusy = false; var d = mskNow(); setSyncStatus('СИНХР ✓ ' + pad(d.getHours()) + ':' + pad(d.getMinutes())); };
+        if (canon(m) === canon({ notes: remote.notes || [], rems: remote.rems || [], dates: remote.dates || [], tomb: remote.tomb || {} })) { done(); return; }
+        var files = {}; files[SYNC_FILE] = { content: JSON.stringify(m) };
+        api('PATCH', '/gists/' + sync.gist, { files: files }, function (err3) { if (err3) { fail(err3); } else { done(); } });
+      });
+    });
+  };
+  // После изменения — синхронизировать через пару секунд (несколько быстрых правок уйдут одним разом)
+  function syncSoon() { if (!sync || !sync.token) { return; } clearTimeout(syncTimer); syncTimer = setTimeout(window.syncNow, 2000); }
+  window.openSync = function () {
+    $('syncToken').value = sync && sync.token ? sync.token : '';
+    $('syncModal').className = 'modal on';
+  };
+  window.saveSync = function () {
+    var t = trim($('syncToken').value);
+    if (!t) { return; }
+    sync = { token: t, gist: sync && sync.token === t ? sync.gist : null }; save('kt_sync', sync);
+    window.syncNow();
+  };
+  window.offSync = function () { sync = null; save('kt_sync', null); setSyncStatus('СИНХР: ВЫКЛ'); closeModals(); };
 
   /* ---------- Новости ---------- */
   // news.json: {updated: ISO, spb: [{t, d, src, ts}], tech: [...]}; ts — unix-время в секундах
@@ -997,7 +1127,7 @@ window.onerror = function (msg, url, line) {
   setInterval(function () { if (audio.src && !audio.paused) { saveBookState(); renderPlayer(); } }, 2000);
 
   window.closeModals = function () {
-    var ids = ['remModal', 'customModal', 'noteModal', 'dateModal', 'newsModal'], k;
+    var ids = ['remModal', 'customModal', 'noteModal', 'dateModal', 'newsModal', 'syncModal'], k;
     for (k = 0; k < ids.length; k++) { $(ids[k]).className = 'modal'; }
   };
 
@@ -1023,6 +1153,8 @@ window.onerror = function (msg, url, line) {
   setInterval(renderWeather, 5 * 60000); // сдвигать почасовой прогноз
   tick();
   setInterval(tick, 500);
+  if (sync && sync.token) { setSyncStatus('СИНХР…'); setTimeout(window.syncNow, 1500); }
+  setInterval(window.syncNow, 60000);
   fetchNews();
   setInterval(fetchNews, 15 * 60000); // новости — раз в 15 минут
   setInterval(tick2, 12000);          // смена заголовка в сводке — раз в 12 секунд
