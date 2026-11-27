@@ -23,11 +23,14 @@ FEEDS = {
         ("АиФ Петербург", "https://spb.aif.ru/rss/all.php"),
     ],
     "sci": [
-        # «В мире науки»: с 2022 года сайт журнала — v-mire-nauki.ru (старый sciam.ru больше не обновляется).
-        # Сначала ищем RSS; если ленты нет, берём заголовки со страницы новостей.
-        ("В мире науки", "https://v-mire-nauki.ru/rss"),
-        ("В мире науки", "https://v-mire-nauki.ru/news"),
-        ("В мире науки", "http://v-mire-nauki.ru/news"),
+        # «В мире науки» выпускаться перестал в 2022 году (на v-mire-nauki.ru только старые заметки),
+        # поэтому — живые научные издания. Для каждого: адрес ленты, а запасной — главная (лента ищется на ней).
+        ("N+1", "https://nplus1.ru/rss"),
+        ("N+1", "https://nplus1.ru/"),
+        ("Научная Россия", "https://scientificrussia.ru/rss"),
+        ("Научная Россия", "https://scientificrussia.ru/"),
+        ("Наука и жизнь", "https://www.nkj.ru/rss/"),
+        ("Наука и жизнь", "https://www.nkj.ru/"),
     ],
     "tech": [
         ("Хабр", "https://habr.com/ru/rss/news/?fl=ru"),
