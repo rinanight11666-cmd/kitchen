@@ -100,6 +100,13 @@ def find_podcasts():
     return found
 
 
+def ios9_url(u):
+    """iOS 9 не доверяет сертификатам Let's Encrypt, а на них работает mave.digital (там почти все подкасты).
+    Его файловый сервер отдаёт те же файлы по обычному http, без перенаправления, — даём iPad прямую http-ссылку."""
+    m = re.match(r"https?://(?:api|cdn)\.mave\.digital/(.*)", u)
+    return "http://cdn.mave.digital/" + m.group(1) if m else u
+
+
 def episodes(feed_url):
     req = urllib.request.Request(feed_url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=40) as r:
@@ -109,7 +116,7 @@ def episodes(feed_url):
         enc = item.find("enclosure")
         title = item.findtext("title") or ""
         if enc is not None and enc.get("url") and "audio" in (enc.get("type") or "audio"):
-            out.append({"t": as_text(title), "u": enc.get("url")})
+            out.append({"t": as_text(title), "u": ios9_url(enc.get("url"))})
         if len(out) >= MAX_EPISODES:
             break
     return out
