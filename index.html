@@ -199,13 +199,30 @@
   .ticker .h { font-size: 17px; line-height: 1.25; color: #ffd9a0; margin-top: 3px; max-height: 44px; overflow: hidden; }
 
   .col.right { padding-bottom: 110px; }
+  body.noquote .col.right { padding-bottom: 18px; }
   .quote {
     position: fixed; z-index: 3; right: 20px; width: 472px; bottom: 14px; height: 82px; overflow: hidden;
     border: 1px solid rgba(0,229,255,.5); background: #0b0618; padding: 8px 12px; border-radius: 3px;
     box-shadow: 0 0 10px rgba(0,229,255,.3); -webkit-box-shadow: 0 0 10px rgba(0,229,255,.3);
   }
+  .quote .qx { float: right; font-size: 18px; color: #5ff3ff; padding: 0 2px 6px 12px; cursor: pointer; }
   .quote .k { font-family: "Menlo", "Courier New", monospace; font-size: 11px; letter-spacing: 2px; color: #5ff3ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quote .q { font-size: 17px; line-height: 1.25; color: #ffd9a0; margin-top: 3px; max-height: 44px; overflow: hidden; }
+
+  /* ---------- Узкий экран (телефон) ---------- */
+  @media (max-width: 760px) {
+    body { overflow: auto; }
+    .app { display: block; height: auto; }
+    .col { width: auto; overflow: visible; padding: 14px; }
+    .col.left, .col.right, body.noquote .col.right { padding-bottom: 14px; }
+    .col + .col { border-left: 0; border-top: 1px solid rgba(0,229,255,.25); }
+    .clock { font-size: 72px; }
+    .ticker, .quote { position: relative; z-index: 3; left: auto; right: auto; bottom: auto; width: auto; margin: 12px 14px; }
+    .tabs { white-space: normal; }
+    .tabs button { margin-bottom: 4px; }
+    .modal .box { width: auto; margin: 20px 10px 0; }
+    .sun, .grid-wrap { display: none; }
+  }
 
   /* ---------- Сигнал ---------- */
   #alarm {
@@ -242,7 +259,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v23 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v24 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -308,7 +325,8 @@
   </div>
 </div>
 
-<div class="quote" onclick="nextQuote()">
+<div class="quote" id="quoteBox" onclick="nextQuote()">
+  <span class="qx" onclick="toggleQuote(event)">✕</span>
   <div class="k" id="quoteK">ЦИТАТА ДНЯ</div>
   <div class="q" id="quoteQ"></div>
 </div>
@@ -362,13 +380,6 @@
   <a href="certs/sectigo-root-e46.der" target="_blank" style="display:inline-block;margin:8px 0;padding:10px 12px;color:#5ff3ff;border:1px solid rgba(0,229,255,.55);border-radius:4px;text-decoration:none">🔐 Установить сертификат для синхронизации</a>
   <input type="text" id="syncToken" placeholder="ghp_…" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:12px">
   <div class="empty" id="syncInfo"></div>
-  <div id="syncInvite" style="display:none">
-    <div class="newsbody" style="font-size:15px;max-height:none;color:#b9a7ff;margin-top:6px">
-      <b>Пригласить другое устройство или человека:</b> отправьте эту ссылку личным сообщением. Открыв её, дашборд сам подключится к общим заметкам.
-      ⚠ В ссылке ваш ключ: не публикуйте её в открытых чатах.
-    </div>
-    <input type="text" id="syncLink" readonly onclick="this.select(); this.setSelectionRange(0, 9999);" style="font-size:13px;margin-top:6px">
-  </div>
   <div><button class="primary" onclick="saveSync()">Подключить</button><button onclick="syncNow()">Синхронизировать</button><button class="danger" onclick="offSync()">Отключить</button><button onclick="closeModals()">Закрыть</button></div>
 </div></div>
 
@@ -883,22 +894,9 @@ window.onerror = function (msg, url, line) {
   };
   // После изменения — синхронизировать через пару секунд (несколько быстрых правок уйдут одним разом)
   function syncSoon() { if (!sync || !sync.token) { return; } clearTimeout(syncTimer); syncTimer = setTimeout(window.syncNow, 2000); }
-  // Ссылка-приглашение: адрес дашборда с ключом после «#». Часть после «#» браузер не отправляет на сервер,
-  // она остаётся только на устройстве. Открыв ссылку, дашборд запоминает ключ и убирает его из адресной строки.
-  function inviteLink() {
-    return location.protocol + '//' + location.host + location.pathname + '#sync=' + encodeURIComponent(sync.token);
-  }
-  (function () {
-    var m = /[#&]sync=([^&]+)/.exec(location.hash || '');
-    if (!m) { return; }
-    var t = decodeURIComponent(m[1]);
-    if (!sync || sync.token !== t) { sync = { token: t, gist: null }; save('kt_sync', sync); }
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
-  })();
   window.openSync = function () {
     $('syncToken').value = sync && sync.token ? sync.token : '';
-    $('syncInvite').style.display = sync && sync.token ? 'block' : 'none';
-    if (sync && sync.token) { $('syncLink').value = inviteLink(); }
+
     $('syncModal').className = 'modal on';
   };
   window.saveSync = function () {
@@ -1052,6 +1050,17 @@ window.onerror = function (msg, url, line) {
     var p = parseYmd(today()), seed = p.y * 372 + p.m * 31 + p.d;
     showQuote((seed * 7919) % QUOTES.length);
   }
+  // Цитату можно скрыть крестиком (запоминается на этом устройстве); вернуть — «❝ ЦИТАТА» в верхней строке
+  var quoteHidden = load('kt_quote_off', false);
+  function applyQuote() {
+    $('quoteBox').style.display = quoteHidden ? 'none' : 'block';
+    $('quoteOn').style.display = quoteHidden ? 'inline' : 'none';
+    document.body.className = quoteHidden ? 'noquote' : '';
+  }
+  window.toggleQuote = function (e) {
+    if (e && e.stopPropagation) { e.stopPropagation(); }
+    quoteHidden = !quoteHidden; save('kt_quote_off', quoteHidden); applyQuote();
+  };
   window.nextQuote = function () { showQuote(quoteI + 1 + Math.floor(Math.random() * (QUOTES.length - 1))); };
 
   /* ---------- Аудиокниги (LibriVox, общественное достояние; каталог — audiobooks.json) ---------- */
@@ -1176,6 +1185,7 @@ window.onerror = function (msg, url, line) {
   function tick() { tickClock(); checkTimers(); checkRems(); }
   if (bookState) { curBook = bookState.id; curCh = bookState.ch || 0; }
   renderBooks(); renderPlayer(); fetchBooks(); setInterval(fetchBooks, 24 * 3600000);
+  applyQuote();
   showTab(tab); renderNotes(); renderTimers(); renderNews(); tick2(); renderWeather();
   setInterval(renderWeather, 5 * 60000); // сдвигать почасовой прогноз
   tick();
