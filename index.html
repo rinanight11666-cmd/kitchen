@@ -242,7 +242,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v22 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v23 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -362,6 +362,13 @@
   <a href="certs/sectigo-root-e46.der" target="_blank" style="display:inline-block;margin:8px 0;padding:10px 12px;color:#5ff3ff;border:1px solid rgba(0,229,255,.55);border-radius:4px;text-decoration:none">🔐 Установить сертификат для синхронизации</a>
   <input type="text" id="syncToken" placeholder="ghp_…" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:12px">
   <div class="empty" id="syncInfo"></div>
+  <div id="syncInvite" style="display:none">
+    <div class="newsbody" style="font-size:15px;max-height:none;color:#b9a7ff;margin-top:6px">
+      <b>Пригласить другое устройство или человека:</b> отправьте эту ссылку личным сообщением. Открыв её, дашборд сам подключится к общим заметкам.
+      ⚠ В ссылке ваш ключ: не публикуйте её в открытых чатах.
+    </div>
+    <input type="text" id="syncLink" readonly onclick="this.select(); this.setSelectionRange(0, 9999);" style="font-size:13px;margin-top:6px">
+  </div>
   <div><button class="primary" onclick="saveSync()">Подключить</button><button onclick="syncNow()">Синхронизировать</button><button class="danger" onclick="offSync()">Отключить</button><button onclick="closeModals()">Закрыть</button></div>
 </div></div>
 
@@ -876,8 +883,22 @@ window.onerror = function (msg, url, line) {
   };
   // После изменения — синхронизировать через пару секунд (несколько быстрых правок уйдут одним разом)
   function syncSoon() { if (!sync || !sync.token) { return; } clearTimeout(syncTimer); syncTimer = setTimeout(window.syncNow, 2000); }
+  // Ссылка-приглашение: адрес дашборда с ключом после «#». Часть после «#» браузер не отправляет на сервер,
+  // она остаётся только на устройстве. Открыв ссылку, дашборд запоминает ключ и убирает его из адресной строки.
+  function inviteLink() {
+    return location.protocol + '//' + location.host + location.pathname + '#sync=' + encodeURIComponent(sync.token);
+  }
+  (function () {
+    var m = /[#&]sync=([^&]+)/.exec(location.hash || '');
+    if (!m) { return; }
+    var t = decodeURIComponent(m[1]);
+    if (!sync || sync.token !== t) { sync = { token: t, gist: null }; save('kt_sync', sync); }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+  })();
   window.openSync = function () {
     $('syncToken').value = sync && sync.token ? sync.token : '';
+    $('syncInvite').style.display = sync && sync.token ? 'block' : 'none';
+    if (sync && sync.token) { $('syncLink').value = inviteLink(); }
     $('syncModal').className = 'modal on';
   };
   window.saveSync = function () {
