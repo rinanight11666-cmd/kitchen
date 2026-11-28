@@ -259,7 +259,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v25 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v26 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -516,8 +516,9 @@ window.onerror = function (msg, url, line) {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { return; }
       if (!voicesChecked) { findMaleVoice(); }
       var u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU';
-      if (maleVoice) { u.voice = maleVoice; u.pitch = 0.9; } else { u.pitch = 0.5; } // ниже тон — «мужественнее»
-      u.rate = 0.95;
+      // Низкий голос: минимальный тон (в iOS ниже 0,5 не опускается) и чуть медленнее — так звучит басовитее
+      if (maleVoice) { u.voice = maleVoice; u.pitch = 0.6; } else { u.pitch = 0.5; }
+      u.rate = 0.85;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
