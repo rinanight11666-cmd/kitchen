@@ -1,37 +1,30 @@
-# ВРЕМЕННЫЙ скрипт: сертификаты адресов GitHub и проверка бесплатных JSON-хранилищ (CORS, запись/чтение)
-import socket, ssl, json, urllib.request
-def cert(host):
+# ВРЕМЕННЫЙ скрипт: цепочка сертификатов api.github.com и корневой сертификат Sectigo для установки на iPad
+import subprocess, re, urllib.request, os, hashlib
+def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True).stdout + subprocess.run(c, shell=True, capture_output=True, text=True).stderr
+out = sh("echo | openssl s_client -connect api.github.com:443 -servername api.github.com -showcerts 2>/dev/null")
+pems = re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", out, re.S)
+os.makedirs("/tmp/c", exist_ok=True)
+for i, p in enumerate(pems):
+    open(f"/tmp/c/{i}.pem", "w").write(p + "\n")
+    print("CHAIN", i, sh(f"openssl x509 -in /tmp/c/{i}.pem -noout -subject -issuer").replace("\n", " | "))
+last = f"/tmp/c/{len(pems)-1}.pem"
+aia = re.search(r"CA Issuers - URI:(\S+)", sh(f"openssl x509 -in {last} -noout -text"))
+print("AIA of last:", aia.group(1) if aia else None)
+cands = ([aia.group(1)] if aia else []) + ["http://crt.sectigo.com/SectigoPublicServerAuthenticationRootE46.crt"]
+os.makedirs("certs", exist_ok=True)
+for url in cands:
     try:
-        ctx = ssl.create_default_context()
-        with socket.create_connection((host, 443), timeout=10) as s:
-            with ctx.wrap_socket(s, server_hostname=host) as t:
-                c = t.getpeercert(); i = dict(x[0] for x in c["issuer"])
-                return f'{i.get("organizationName")} / {i.get("commonName")} | {t.cipher()[0]}'
+        data = urllib.request.urlopen(url, timeout=20).read()
+        open("/tmp/c/root.bin", "wb").write(data)
+        form = "DER" if not data.startswith(b"-----") else "PEM"
+        sh(f"openssl x509 -inform {form} -in /tmp/c/root.bin -out /tmp/c/root.pem")
+        info = sh("openssl x509 -in /tmp/c/root.pem -noout -subject -issuer -dates -fingerprint -sha256").replace("\n", " | ")
+        print("ROOT from", url, "::", info)
+        # самоподписанный ли и подписывает ли последний сертификат цепочки
+        print("  verify last-in-chain with this root:", sh(f"openssl verify -partial_chain -CAfile /tmp/c/root.pem {last}").strip())
+        print("  self-signed check:", sh("openssl verify -CAfile /tmp/c/root.pem /tmp/c/root.pem").strip())
+        sh("openssl x509 -in /tmp/c/root.pem -outform DER -out certs/sectigo-root-e46.der")
+        print("  saved certs/sectigo-root-e46.der sha256:", hashlib.sha256(open("certs/sectigo-root-e46.der","rb").read()).hexdigest())
+        break
     except Exception as e:
-        return "ERR " + str(e)
-for h in ["github.com", "api.github.com", "rinanight11666-cmd.github.io", "gist.githubusercontent.com", "jsonblob.com", "api.npoint.io", "json.extendsclass.com"]:
-    print("CERT", h, "|", cert(h))
-def req(method, url, body=None, headers=None):
-    h = {"Content-Type": "application/json", "Accept": "application/json", "Origin": "https://rinanight11666-cmd.github.io"}
-    h.update(headers or {})
-    r = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, method=method, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=20) as resp:
-            return resp.status, dict(resp.headers), resp.read()[:200]
-    except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read()[:200]
-    except Exception as e:
-        return "ERR", {}, str(e).encode()
-# jsonblob
-st, hd, b = req("POST", "https://jsonblob.com/api/jsonBlob", {"test": 1})
-print("JSONBLOB create", st, "| loc:", hd.get("Location"), "| cors:", hd.get("Access-Control-Allow-Origin"), "| expose:", hd.get("Access-Control-Expose-Headers"))
-loc = hd.get("Location")
-if loc:
-    print("JSONBLOB put", req("PUT", loc, {"test": 2})[0], "| get", req("GET", loc)[0], req("GET", loc)[2])
-    o = urllib.request.Request(loc, method="OPTIONS", headers={"Origin": "https://x.github.io", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "content-type"})
-    try:
-        with urllib.request.urlopen(o, timeout=15) as r: print("JSONBLOB preflight", r.status, r.headers.get("Access-Control-Allow-Methods"), r.headers.get("Access-Control-Allow-Origin"))
-    except Exception as e: print("JSONBLOB preflight ERR", e)
-# extendsclass
-st, hd, b = req("POST", "https://json.extendsclass.com/bin", {"test": 1})
-print("EXTENDS create", st, b, "| cors:", hd.get("Access-Control-Allow-Origin"))
+        print("ROOT FAIL", url, e)
