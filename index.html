@@ -259,7 +259,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v24 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v25 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -491,16 +491,33 @@ window.onerror = function (msg, url, line) {
   document.addEventListener('touchend', function () { window.unlockAudio(); }, false);
   document.addEventListener('click', function () { window.unlockAudio(); }, false);
   // Кнопка проверки: писк и голос запускаются прямо по касанию (так iOS точно разрешит)
-  window.testSound = function () { window.unlockAudio(); beep(); speak('Внимание, капитан!'); };
+  window.testSound = function () { window.unlockAudio(); beep(); speak('Всё в порядке, я капитан!'); };
   function beep() {
     if (!sfx) { return; }
     try { sfx.currentTime = 0; } catch (e) {}
     try { var pr = sfx.play(); if (pr && pr['catch']) { pr['catch'](function () {}); } } catch (e) {}
   }
+  // Голос сигналов — мужской: ищем среди русских голосов устройства мужской (Павел в Windows, Юрий в новых
+  // iOS/macOS и т.п.). Если его нет (в iOS 9 есть только женский голос Милена) — понижаем тон голоса.
+  var maleVoice = null, voicesChecked = false;
+  function findMaleVoice() {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [], k, ru = [];
+      for (k = 0; k < vs.length; k++) { if (/^ru/i.test(vs[k].lang)) { ru.push(vs[k]); } }
+      for (k = 0; k < ru.length; k++) {
+        if (/pavel|павел|yuri|юрий|dmitr|дмитр|maxim|максим|male|муж/i.test(ru[k].name)) { maleVoice = ru[k]; break; }
+      }
+      voicesChecked = vs.length > 0;
+    } catch (e) {}
+  }
+  try { if (window.speechSynthesis) { findMaleVoice(); window.speechSynthesis.onvoiceschanged = findMaleVoice; } } catch (e) {}
   function speak(text) {
     try {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { return; }
+      if (!voicesChecked) { findMaleVoice(); }
       var u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU';
+      if (maleVoice) { u.voice = maleVoice; u.pitch = 0.9; } else { u.pitch = 0.5; } // ниже тон — «мужественнее»
+      u.rate = 0.95;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -513,12 +530,12 @@ window.onerror = function (msg, url, line) {
     $('alarmText').innerHTML = esc(a.t);
     $('alarmSub').innerHTML = esc(a.s);
     $('alarm').className = 'on';
-    // Сигнал: писк бортового компьютера и голос «Внимание, капитан!»; в первый раз — ещё и что случилось.
+    // Сигнал: писк бортового компьютера и голос «Всё в порядке, я капитан!»; в первый раз — ещё и что случилось.
     // Повторяется каждые 6 секунд, пока не нажата «Принято».
     var first = true;
     var cycle = function () {
       beep();
-      setTimeout(function () { speak(first ? 'Внимание, капитан! ' + a.t : 'Внимание, капитан!'); first = false; }, 600);
+      setTimeout(function () { speak(first ? 'Всё в порядке, я капитан! ' + a.t : 'Всё в порядке, я капитан!'); first = false; }, 600);
     };
     clearInterval(beepTimer);
     cycle();
