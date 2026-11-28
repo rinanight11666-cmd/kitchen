@@ -242,7 +242,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v21 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v22 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -354,6 +354,12 @@
     Ключ: GitHub → Settings → Developer settings → Personal access tokens → <b>Tokens (classic)</b> →
     Generate new token (classic), отметить только <b>gist</b>, срок — No expiration.
   </div>
+  <div class="newsbody" style="font-size:15px;max-height:none;margin-top:10px;color:#b9a7ff">
+    <b>Для iPad (iOS 9):</b> сначала один раз установите сертификат, без него iPad не может связаться с GitHub.
+  </div>
+  <!-- Корневой сертификат Sectigo Public Server Authentication Root E46 (crt.sectigo.com), SHA-256 C90F26F0…380C5383:
+       им подписан api.github.com, а iOS 9 его не знает. Проверен: подписывает цепочку api.github.com. -->
+  <a href="certs/sectigo-root-e46.der" target="_blank" style="display:inline-block;margin:8px 0;padding:10px 12px;color:#5ff3ff;border:1px solid rgba(0,229,255,.55);border-radius:4px;text-decoration:none">🔐 Установить сертификат для синхронизации</a>
   <input type="text" id="syncToken" placeholder="ghp_…" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:12px">
   <div class="empty" id="syncInfo"></div>
   <div><button class="primary" onclick="saveSync()">Подключить</button><button onclick="syncNow()">Синхронизировать</button><button class="danger" onclick="offSync()">Отключить</button><button onclick="closeModals()">Закрыть</button></div>
