@@ -281,7 +281,7 @@
   <!-- Правая колонка -->
   <div class="col right">
     <div class="tabs">
-      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-books" onclick="showTab('books')">Слушать</button>
+      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-books" onclick="showTab('books')">Слушать</button><button id="tab-asst" onclick="showTab('asst')">Помощник</button>
     </div>
 
     <div class="panel" id="panel-timers">
@@ -315,6 +315,15 @@
       </div>
       <div id="bookView"></div>
       <audio id="audio" preload="none"></audio>
+    </div>
+
+    <div class="panel" id="panel-asst">
+      <div id="asstLog" style="max-height:320px;overflow-y:auto;margin-bottom:8px"></div>
+      <textarea id="asstInput" rows="2" placeholder="Спросите помощника…" autocapitalize="sentences" style="width:100%;box-sizing:border-box;background:#0b0618;color:#ffd9a0;border:1px solid rgba(255,179,71,.6);border-radius:3px;padding:8px;font-size:17px"></textarea>
+      <div style="margin-top:6px">
+        <button class="primary" onclick="asstAsk()">Спросить</button><button onclick="asstSpeakLast()">🔊 Вслух</button><button onclick="asstClear()">Очистить</button><button onclick="openAsst()">⚙ Ключ</button>
+      </div>
+      <div class="empty" id="asstHint">&gt; впишите ключ ProxyAPI в «⚙ Ключ», чтобы помощник заработал_</div>
     </div>
 
     <div class="panel" id="panel-news">
@@ -408,6 +417,19 @@ window.onerror = function (msg, url, line) {
   if (b) { b.style.display = 'block'; b.innerHTML = 'Ошибка: ' + msg + ' (строка ' + line + ')'; }
 };
 </script>
+<div class="modal" id="asstModal"><div class="box">
+  <h2 style="margin-top:0">Помощник — настройки</h2>
+  <div class="empty">Ответы даёт модель через ProxyAPI (оплата рублями). Ключ хранится только на этом устройстве и не попадает в репозиторий.</div>
+  <div style="margin-top:10px">Ключ ProxyAPI:</div>
+  <input type="password" id="asstKey" placeholder="ключ ProxyAPI" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div style="margin-top:10px">Модель:</div>
+  <input type="text" id="asstModel" placeholder="deepseek/deepseek-v3.2" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div style="margin-top:10px">Адрес сервиса:</div>
+  <input type="text" id="asstUrl" placeholder="https://openai.api.proxyapi.ru/v1" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label style="display:block;margin-top:12px"><input type="checkbox" id="asstVoice"> читать ответы вслух</label>
+  <div style="margin-top:12px"><button class="primary" onclick="saveAsst()">Сохранить</button><button onclick="closeModals()">Закрыть</button></div>
+</div></div>
+
 <script src="inbox-crypto.js"></script>
 <script>
 (function () {
@@ -445,7 +467,7 @@ window.onerror = function (msg, url, line) {
   function plural(n, a, b, c) { var n10 = n % 10, n100 = n % 100; return n10 === 1 && n100 !== 11 ? a : (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20) ? b : c); }
 
   /* ---------- Вкладки ---------- */
-  var TABS = ['timers', 'notes', 'cal', 'news', 'books'];
+  var TABS = ['timers', 'notes', 'cal', 'news', 'books', 'asst'];
   var tab = load('kt_tab', 'timers');
   window.showTab = function (name) {
     for (var k = 0; k < TABS.length; k++) {
@@ -1242,7 +1264,7 @@ window.onerror = function (msg, url, line) {
   setInterval(function () { if (audio.src && !audio.paused) { saveBookState(); renderPlayer(); } }, 2000);
 
   window.closeModals = function () {
-    var ids = ['remModal', 'customModal', 'noteModal', 'dateModal', 'newsModal', 'syncModal'], k;
+    var ids = ['remModal', 'customModal', 'noteModal', 'dateModal', 'newsModal', 'syncModal', 'asstModal'], k;
     for (k = 0; k < ids.length; k++) { $(ids[k]).className = 'modal'; }
   };
 
@@ -1265,7 +1287,129 @@ window.onerror = function (msg, url, line) {
   if (bookState) { curBook = bookState.id; curCh = bookState.ch || 0; }
   renderBooks(); renderPlayer(); fetchBooks(); setInterval(fetchBooks, 24 * 3600000);
   applyQuote();
-  showTab(tab); renderNotes(); renderTimers(); renderNews(); tick2(); renderWeather();
+  /* ---------- Помощник (ProxyAPI, OpenAI-совместимый API) ---------- */
+  // Ключ хранится только на этом устройстве (kt_asst_key) и НЕ входит в синхронизацию гиста.
+  var asstCfg = load('kt_asst', { model: 'deepseek/deepseek-v3.2', url: 'https://openai.api.proxyapi.ru/v1', voice: true });
+  var asstKey = '';
+  try { asstKey = localStorage.getItem('kt_asst_key') || ''; } catch (e) {}
+  var asstHist = load('kt_asst_hist', []);
+  var asstBusy = false, asstLastReply = '';
+
+  window.openAsst = function () {
+    $('asstKey').value = asstKey;
+    $('asstModel').value = asstCfg.model || 'deepseek/deepseek-v3.2';
+    $('asstUrl').value = asstCfg.url || 'https://openai.api.proxyapi.ru/v1';
+    $('asstVoice').checked = asstCfg.voice !== false;
+    $('asstModal').className = 'modal on';
+  };
+  window.saveAsst = function () {
+    asstKey = trim($('asstKey').value);
+    try { localStorage.setItem('kt_asst_key', asstKey); } catch (e) {}
+    asstCfg = {
+      model: trim($('asstModel').value) || 'deepseek/deepseek-v3.2',
+      url: trim($('asstUrl').value) || 'https://openai.api.proxyapi.ru/v1',
+      voice: $('asstVoice').checked
+    };
+    save('kt_asst', asstCfg);
+    closeModals(); renderAsstHint();
+  };
+  function renderAsstHint() { if ($('asstHint')) { $('asstHint').style.display = asstKey ? 'none' : ''; } }
+
+  function asstEsc(t) { return esc(t).replace(/\n/g, '<br>'); }
+  function renderAsstLog() {
+    var html = '', k;
+    for (k = 0; k < asstHist.length; k++) {
+      var m = asstHist[k], you = m.role === 'user';
+      html += '<div style="margin:6px 0"><div class="lbl" style="color:' + (you ? '#5ff3ff' : '#ffb347') + '">' +
+        (you ? 'Вы' : 'Помощник') + '</div><div class="rtext">' + asstEsc(m.content) + '</div></div>';
+    }
+    if (asstBusy) { html += '<div class="lbl">помощник думает…</div>'; }
+    var el = $('asstLog'); if (!el) { return; }
+    el.innerHTML = html || '<div class="empty">&gt; спросите что-нибудь: про заметки, даты или «включи рассказ»_</div>';
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function asstContext() {
+    var now = mskNow(), s = 'Сейчас (Москва): ' + ymd(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '.\n', k;
+    if (notes.length) { s += '\nЗаметки хозяйки:\n'; for (k = 0; k < notes.length; k++) { s += '- ' + String(notes[k].text).replace(/\n/g, ' ') + '\n'; } }
+    if (rems.length) { s += '\nНапоминания:\n'; for (k = 0; k < rems.length; k++) { s += '- ' + rems[k].time + ' ' + rems[k].text + (rems[k].daily ? ' (каждый день)' : '') + '\n'; } }
+    if (dates.length) { s += '\nВажные даты:\n'; for (k = 0; k < dates.length; k++) { s += '- ' + dates[k].date + ' ' + dates[k].text + (dates[k].yearly ? ' (ежегодно)' : '') + '\n'; } }
+    var list = allBooks();
+    if (list.length) { s += '\nАудиокниги и рассказы (номер — чтобы включить):\n'; for (k = 0; k < list.length; k++) { s += (k + 1) + '. ' + list[k].t + ' — ' + list[k].a + '\n'; } }
+    return s;
+  }
+  function asstSystem() {
+    return 'Ты — добрый кухонный голосовой помощник на планшете у хозяйки Регины. Ты НЕ Алиса. Отвечай по-русски, коротко, живым тёплым языком без канцелярита — ответ читается вслух. Ты знаешь её заметки, напоминания, важные даты и список аудиокниг (ниже). Если она просит включить рассказ или книгу — выбери подходящий номер из списка и добавь В САМОМ КОНЦЕ ответа отдельной строкой тег строго в виде @@PLAY:n@@ (n — номер из списка). Не придумывай книги, которых нет в списке. Если это обычный вопрос или беседа — тег не добавляй.\n\n' + asstContext();
+  }
+
+  function asstPush(role, content) {
+    asstHist.push({ role: role, content: content });
+    if (asstHist.length > 40) { asstHist = asstHist.slice(asstHist.length - 40); }
+    save('kt_asst_hist', asstHist);
+  }
+  function asstFail(msg) { asstBusy = false; asstPush('assistant', '\u26A0 ' + msg); renderAsstLog(); }
+
+  function asstReceive(txt) {
+    asstBusy = false;
+    var m = txt.match(/@@PLAY:(\d+)@@/);
+    var clean = trim(txt.replace(/@@PLAY:\d+@@/g, ''));
+    if (!clean) { clean = 'Готово.'; }
+    asstLastReply = clean;
+    asstPush('assistant', clean);
+    renderAsstLog();
+    if (asstCfg.voice !== false) { try { speak(clean); } catch (e) {} }
+    if (m) {
+      var n = parseInt(m[1], 10) - 1, list = allBooks();
+      if (n >= 0 && n < list.length) {
+        var b = list[n];
+        var ch = (bookState && bookState.id === b.id) ? (bookState.ch || 0) : 0;
+        var pos = (bookState && bookState.id === b.id) ? (bookState.pos || 0) : 0;
+        showTab('books'); playChapter(b.id, ch, pos);
+      }
+    }
+  }
+
+  window.asstAsk = function () {
+    if (asstBusy) { return; }
+    var q = trim($('asstInput').value);
+    if (!q) { return; }
+    if (!asstKey) { openAsst(); return; }
+    $('asstInput').value = '';
+    asstPush('user', q);
+    asstBusy = true; renderAsstLog();
+
+    var msgs = [{ role: 'system', content: asstSystem() }];
+    var start = Math.max(0, asstHist.length - 16), k;
+    for (k = start; k < asstHist.length; k++) { msgs.push({ role: asstHist[k].role, content: asstHist[k].content }); }
+    var body = JSON.stringify({ model: asstCfg.model, messages: msgs, temperature: 0.7, max_tokens: 600 });
+    var url = String(asstCfg.url || '').replace(/\/+$/, '') + '/chat/completions';
+
+    var x;
+    try { x = new XMLHttpRequest(); x.open('POST', url, true); } catch (e) { asstFail('не удалось открыть соединение'); return; }
+    try { x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('Authorization', 'Bearer ' + asstKey); } catch (e) {}
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      if (x.status === 200) {
+        var txt = '';
+        try { var r = JSON.parse(x.responseText); txt = r.choices && r.choices[0] && r.choices[0].message ? r.choices[0].message.content : ''; } catch (e) {}
+        if (txt) { asstReceive(txt); } else { asstFail('пустой ответ от сервиса'); }
+      } else if (!x.status || x.status === 0) {
+        asstFail('нет связи с сервисом. Возможно, старый браузер iPad его не открывает или мешает защита браузера (CORS). Это проверим отдельно.');
+      } else if (x.status === 401) {
+        asstFail('ключ не подходит (401). Впишите ключ заново в «\u2699 Ключ».');
+      } else if (x.status === 402 || x.status === 403) {
+        asstFail('сервис отклонил запрос (' + x.status + '). Чаще всего это пустой баланс ProxyAPI.');
+      } else {
+        var snip = ''; try { snip = x.responseText ? ' · ' + String(x.responseText).substr(0, 160) : ''; } catch (e) {}
+        asstFail('ошибка сервиса (' + x.status + ')' + snip);
+      }
+    };
+    try { x.send(body); } catch (e) { asstFail('не удалось отправить запрос'); }
+  };
+  window.asstSpeakLast = function () { try { window.unlockAudio(); } catch (e) {} if (asstLastReply) { try { speak(asstLastReply); } catch (e) {} } };
+  window.asstClear = function () { asstHist = []; save('kt_asst_hist', asstHist); renderAsstLog(); };
+
+  showTab(tab); renderNotes(); renderTimers(); renderNews(); tick2(); renderWeather(); renderAsstLog(); renderAsstHint();
   setInterval(renderWeather, 5 * 60000); // сдвигать почасовой прогноз
   tick();
   setInterval(tick, 500);
