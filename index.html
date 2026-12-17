@@ -259,7 +259,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v26 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v27 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -352,6 +352,7 @@
   <h2 style="margin-top:0" id="noteTitle">Заметка</h2>
   <textarea id="noteText" placeholder="Купить молоко, позвонить маме…"></textarea>
   <div id="swatches"></div>
+  <div class="empty" id="noteIdLbl" style="font-size:13px"></div>
   <div style="margin-top:8px"><button class="primary" onclick="saveNote()">Сохранить</button><button onclick="closeModals()">Отмена</button><button class="danger" id="noteDel" onclick="delNote()">Удалить</button></div>
 </div></div>
 
@@ -381,6 +382,13 @@
   <input type="text" id="syncToken" placeholder="ghp_…" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:12px">
   <div class="empty" id="syncInfo"></div>
   <div><button class="primary" onclick="saveSync()">Подключить</button><button onclick="syncNow()">Синхронизировать</button><button class="danger" onclick="offSync()">Отключить</button><button onclick="closeModals()">Закрыть</button></div>
+  <div class="newsbody" style="font-size:16px;max-height:none;margin-top:16px">
+    <b>Записи от Claude.</b> Claude кладёт заметки и даты в зашифрованный файл inbox.json рядом с дашбордом.
+    Введите пароль один раз — на устройстве останется только ключ, сам пароль не сохраняется.
+  </div>
+  <input type="password" id="inboxPass" placeholder="пароль входящих" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:10px">
+  <div class="empty" id="inboxInfo"></div>
+  <div><button class="primary" onclick="saveInboxPass()">Сохранить пароль</button><button onclick="fetchInbox()">Проверить</button></div>
 </div></div>
 
 <div class="modal" id="newsModal"><div class="box">
@@ -400,6 +408,7 @@ window.onerror = function (msg, url, line) {
   if (b) { b.style.display = 'block'; b.innerHTML = 'Ошибка: ' + msg + ' (строка ' + line + ')'; }
 };
 </script>
+<script src="inbox-crypto.js"></script>
 <script>
 (function () {
   'use strict';
@@ -688,6 +697,7 @@ window.onerror = function (msg, url, line) {
     noteColor = k >= 0 ? notes[k].color : Math.floor(Math.random() * COLORS);
     $('noteTitle').innerHTML = k >= 0 ? 'Заметка' : 'Новая заметка';
     $('noteDel').style.display = k >= 0 ? '' : 'none';
+    $('noteIdLbl').innerHTML = k >= 0 ? '№ ' + id : '';
     renderSwatches();
     $('noteModal').className = 'modal on';
   };
@@ -924,6 +934,57 @@ window.onerror = function (msg, url, line) {
     window.syncNow();
   };
   window.offSync = function () { sync = null; save('kt_sync', null); setSyncStatus('СИНХР: ВЫКЛ'); closeModals(); };
+
+
+  /* ---------- Входящие от Claude (зашифрованный inbox.json рядом с дашбордом) ---------- */
+  // Claude добавляет записи в inbox.json в репозитории (scripts/inbox.py), сайт пересобирается за пару минут.
+  // Дашборд скачивает файл со своего же сайта, как news.json — без ключей GitHub и без сертификата,
+  // расшифровывает ключом из пароля и вливает записи тем же слиянием, что и гист. Записи из файла не удаляются,
+  // поэтому повторное слияние ничего не меняет, а правка на iPad (более позднее u) побеждает.
+  var inboxKeys = load('kt_inbox_key', null), inboxBox = null;
+  function setInboxInfo(t) { $('inboxInfo').innerHTML = '&gt; ' + t; }
+  function applyInbox() {
+    if (!inboxBox || !inboxKeys) { return; }
+    if (inboxKeys.salt !== inboxBox.salt) { setInboxInfo('нужен пароль'); return; }
+    var data = null;
+    try { data = KCrypto.decrypt(inboxBox, inboxKeys); } catch (e) { data = null; }
+    if (!data) { setInboxInfo('пароль не подходит'); return; }
+    var tb = {}, src = [tombs, data.tomb || {}], i, k;
+    for (i = 0; i < src.length; i++) { for (k in src[i]) { if (src[i].hasOwnProperty(k) && (!tb[k] || src[i][k] > tb[k])) { tb[k] = src[i][k]; } } }
+    var m = { notes: mergeList('notes', notes, data.notes, tb), rems: mergeList('rems', rems, data.rems, tb),
+              dates: mergeList('dates', dates, data.dates, tb), tomb: tb };
+    if (canon(m) !== canon(localData())) { applyMerged(m); syncSoon(); }
+    var d = mskNow();
+    setInboxInfo('✓ проверено в ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ', во входящих ' +
+      ((data.notes || []).length + (data.dates || []).length + (data.rems || []).length) + ' зап.');
+  }
+  window.fetchInbox = function () {
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', 'inbox.json?_=' + Date.now(), true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        if (x.status !== 200) { setInboxInfo('файла нет (' + (x.status || 'нет связи') + ')'); return; }
+        try { inboxBox = JSON.parse(x.responseText); } catch (e) { setInboxInfo('файл испорчен'); return; }
+        if (!inboxKeys) { setInboxInfo('введите пароль'); return; }
+        applyInbox();
+      };
+      x.send(null);
+    } catch (e) { setInboxInfo('ошибка загрузки'); }
+  };
+  window.saveInboxPass = function () {
+    var p = $('inboxPass').value;
+    if (!p) { return; }
+    if (!inboxBox) { setInboxInfo('сначала нужен файл — нажмите «Проверить»'); return; }
+    setInboxInfo('считаю ключ… (на iPad до минуты)');
+    setTimeout(function () {
+      var keys = KCrypto.deriveKeys(p, inboxBox.salt, inboxBox.iter), data = null;
+      try { data = KCrypto.decrypt(inboxBox, keys); } catch (e) { data = null; }
+      if (!data) { setInboxInfo('пароль не подходит'); return; }
+      inboxKeys = keys; save('kt_inbox_key', keys); $('inboxPass').value = '';
+      applyInbox();
+    }, 50);
+  };
 
   /* ---------- Новости ---------- */
   // news.json: {updated: ISO, spb: [{t, d, src, ts}], tech: [...]}; ts — unix-время в секундах
@@ -1210,6 +1271,8 @@ window.onerror = function (msg, url, line) {
   setInterval(tick, 500);
   if (sync && sync.token) { setSyncStatus('СИНХР…'); setTimeout(window.syncNow, 1500); }
   setInterval(window.syncNow, 60000);
+  setTimeout(window.fetchInbox, 3000);
+  setInterval(window.fetchInbox, 5 * 60000); // входящие от Claude — раз в 5 минут
   fetchNews();
   setInterval(fetchNews, 15 * 60000); // новости — раз в 15 минут
   setInterval(tick2, 12000);          // смена заголовка в сводке — раз в 12 секунд
