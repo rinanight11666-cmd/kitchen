@@ -138,7 +138,7 @@
 
   /* ---------- Вкладки ---------- */
   .tabs { margin-bottom: 12px; white-space: nowrap; }
-  .tabs button { margin: 0 3px 0 0; height: 44px; font-size: 13px; padding: 0 9px; letter-spacing: 1px; }
+  .tabs button { margin: 0 3px 0 0; height: 44px; font-size: 12px; padding: 0 7px; letter-spacing: 0; }
   .player { border: 1px solid rgba(255,179,71,.6); border-radius: 3px; background: #0b0618; padding: 10px 12px 4px; margin-bottom: 10px;
     box-shadow: 0 0 10px rgba(255,150,40,.3); -webkit-box-shadow: 0 0 10px rgba(255,150,40,.3); }
   .player .pt { font-size: 18px; color: #ffb347; text-shadow: 0 0 6px rgba(255,150,40,.6); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -318,8 +318,8 @@
     </div>
 
     <div class="panel" id="panel-asst">
-      <div id="asstLog" style="max-height:320px;overflow-y:auto;margin-bottom:8px"></div>
-      <textarea id="asstInput" rows="2" placeholder="Спросите Игоря…" autocapitalize="sentences" style="width:100%;box-sizing:border-box;background:#0b0618;color:#ffd9a0;border:1px solid rgba(255,179,71,.6);border-radius:3px;padding:8px;font-size:17px"></textarea>
+      <div id="asstLog" style="max-height:300px;overflow-y:auto;margin-bottom:8px"></div>
+      <textarea id="asstInput" rows="2" placeholder="Спросите Игоря…" autocapitalize="sentences" style="width:100%;box-sizing:border-box;background:#0b0618;color:#ffd9a0;border:1px solid rgba(255,179,71,.6);border-radius:3px;padding:8px;height:62px;font-size:17px"></textarea>
       <div style="margin-top:6px">
         <button class="primary" onclick="asstAsk()">Спросить</button><button onclick="asstSpeakLast()">🔊 Вслух</button><button onclick="asstClear()">Очистить</button><button onclick="openAsst()">⚙ Настройка</button>
       </div>
