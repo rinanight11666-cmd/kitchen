@@ -138,7 +138,7 @@
 
   /* ---------- Вкладки ---------- */
   .tabs { margin-bottom: 12px; white-space: nowrap; }
-  .tabs button { margin: 0 3px 0 0; height: 44px; font-size: 13px; padding: 0 9px; letter-spacing: 1px; }
+  .tabs button { margin: 0 3px 0 0; height: 44px; font-size: 12px; padding: 0 7px; letter-spacing: 0; }
   .player { border: 1px solid rgba(255,179,71,.6); border-radius: 3px; background: #0b0618; padding: 10px 12px 4px; margin-bottom: 10px;
     box-shadow: 0 0 10px rgba(255,150,40,.3); -webkit-box-shadow: 0 0 10px rgba(255,150,40,.3); }
   .player .pt { font-size: 18px; color: #ffb347; text-shadow: 0 0 6px rgba(255,150,40,.6); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -259,7 +259,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v28 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v29 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -281,7 +281,7 @@
   <!-- Правая колонка -->
   <div class="col right">
     <div class="tabs">
-      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-books" onclick="showTab('books')">Слушать</button><button id="tab-asst" onclick="showTab('asst')">Помощник</button>
+      <button id="tab-timers" onclick="showTab('timers')">Таймеры</button><button id="tab-notes" onclick="showTab('notes')">Заметки</button><button id="tab-cal" onclick="showTab('cal')">Календарь</button><button id="tab-news" onclick="showTab('news')">Новости</button><button id="tab-books" onclick="showTab('books')">Слушать</button><button id="tab-asst" onclick="showTab('asst')">Игорь</button>
     </div>
 
     <div class="panel" id="panel-timers">
@@ -318,12 +318,12 @@
     </div>
 
     <div class="panel" id="panel-asst">
-      <div id="asstLog" style="max-height:320px;overflow-y:auto;margin-bottom:8px"></div>
-      <textarea id="asstInput" rows="2" placeholder="Спросите помощника…" autocapitalize="sentences" style="width:100%;box-sizing:border-box;background:#0b0618;color:#ffd9a0;border:1px solid rgba(255,179,71,.6);border-radius:3px;padding:8px;font-size:17px"></textarea>
+      <div id="asstLog" style="max-height:300px;overflow-y:auto;margin-bottom:8px"></div>
+      <textarea id="asstInput" rows="2" placeholder="Спросите Игоря…" autocapitalize="sentences" style="width:100%;box-sizing:border-box;background:#0b0618;color:#ffd9a0;border:1px solid rgba(255,179,71,.6);border-radius:3px;padding:8px;height:62px;font-size:17px"></textarea>
       <div style="margin-top:6px">
-        <button class="primary" onclick="asstAsk()">Спросить</button><button onclick="asstSpeakLast()">🔊 Вслух</button><button onclick="asstClear()">Очистить</button><button onclick="openAsst()">⚙ Ключ</button>
+        <button class="primary" onclick="asstAsk()">Спросить</button><button onclick="asstSpeakLast()">🔊 Вслух</button><button onclick="asstClear()">Очистить</button><button onclick="openAsst()">⚙ Настройка</button>
       </div>
-      <div class="empty" id="asstHint">&gt; впишите ключ ProxyAPI в «⚙ Ключ», чтобы помощник заработал_</div>
+      <div class="empty" id="asstHint">&gt; впишите адрес и код сервера в «⚙ Настройка», чтобы Игорь заработал_</div>
     </div>
 
     <div class="panel" id="panel-news">
@@ -417,17 +417,26 @@ window.onerror = function (msg, url, line) {
   if (b) { b.style.display = 'block'; b.innerHTML = 'Ошибка: ' + msg + ' (строка ' + line + ')'; }
 };
 </script>
-<div class="modal" id="asstModal"><div class="box">
-  <h2 style="margin-top:0">Помощник — настройки</h2>
-  <div class="empty">Ответы даёт модель через ProxyAPI (оплата рублями). Ключ хранится только на этом устройстве и не попадает в репозиторий.</div>
+<div class="modal" id="asstModal"><div class="box" style="max-height:92%;overflow-y:auto;box-sizing:border-box">
+  <h2 style="margin-top:0">Игорь — настройки</h2>
+  <div class="empty">С сервером это тот же Игорь, что и в колонке: общий характер и память. Всё, что вписано здесь, хранится только на этом устройстве.</div>
+  <div style="margin-top:10px">Адрес сервера Игоря:</div>
+  <input type="text" id="igorHost" placeholder="например, igor.example.org" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div style="margin-top:10px">Код для экрана:</div>
+  <input type="text" id="igorKey" placeholder="код" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div style="margin-top:8px"><button onclick="igorTest()">Проверить связь</button> <span class="lbl" id="igorTestOut"></span></div>
+  <label style="display:block;margin-top:12px"><input type="checkbox" id="asstVoice"> читать ответы вслух</label>
+  <div style="margin-top:12px"><button class="primary" onclick="saveAsst()">Сохранить</button><button onclick="closeModals()">Закрыть</button></div>
+  <div style="margin-top:12px"><button class="small" onclick="asstMore()">Запасной вариант: ProxyAPI…</button></div>
+  <div id="asstMore" style="display:none;margin-top:8px">
+  <div class="empty">Без сервера (если адрес выше пустой) Игорь отвечает прямо через ProxyAPI, но ничего не запоминает.</div>
   <div style="margin-top:10px">Ключ ProxyAPI:</div>
   <input type="password" id="asstKey" placeholder="ключ ProxyAPI" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div style="margin-top:10px">Модель:</div>
   <input type="text" id="asstModel" placeholder="deepseek/deepseek-v3.2" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <div style="margin-top:10px">Адрес сервиса:</div>
+  <div style="margin-top:10px">Адрес ProxyAPI:</div>
   <input type="text" id="asstUrl" placeholder="https://openai.api.proxyapi.ru/v1" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <label style="display:block;margin-top:12px"><input type="checkbox" id="asstVoice"> читать ответы вслух</label>
-  <div style="margin-top:12px"><button class="primary" onclick="saveAsst()">Сохранить</button><button onclick="closeModals()">Закрыть</button></div>
+  </div>
 </div></div>
 
 <script src="inbox-crypto.js"></script>
@@ -481,6 +490,7 @@ window.onerror = function (msg, url, line) {
   // Писк — обычный звуковой файл (WAV), который собирается здесь же, в коде, и играет через элемент <audio>.
   // Раньше был Web Audio, но в iOS 9 он может навсегда замолчать после другого звука (например, подкаста).
   var beepTimer = null, sfx = null, sfxUnlocked = false, speechReady = false;
+  var igorAudio = null, igorAudioUnlocked = false; // отдельный <audio> для голоса Игоря с сервера
   function makeBeepWav() {
     var rate = 22050, notes = [660, 880, 1100], noteLen = Math.floor(rate * 0.14), gap = Math.floor(rate * 0.03);
     var n = notes.length * (noteLen + gap), bytes = [], i, k;
@@ -502,6 +512,7 @@ window.onerror = function (msg, url, line) {
     return 'data:audio/wav;base64,' + btoa(bin);
   }
   try { sfx = document.createElement('audio'); sfx.src = makeBeepWav(); sfx.preload = 'auto'; } catch (e) { sfx = null; }
+  try { igorAudio = document.createElement('audio'); igorAudio.src = sfx ? sfx.src : makeBeepWav(); igorAudio.preload = 'auto'; } catch (e) { igorAudio = null; }
   // iOS даёт элементу <audio> играть сам по себе (например, когда сработал таймер) только если он уже
   // хоть раз запускался по касанию. Поэтому при отпускании пальца запускаем и сразу останавливаем писк.
   window.unlockAudio = function () {
@@ -509,6 +520,12 @@ window.onerror = function (msg, url, line) {
       if (sfx && !sfxUnlocked) {
         var pr = sfx.play(); if (pr && pr['catch']) { pr['catch'](function () {}); }
         sfx.pause(); sfx.currentTime = 0; sfxUnlocked = true;
+      }
+    } catch (e) {}
+    try {
+      if (igorAudio && !igorAudioUnlocked) {
+        var pi = igorAudio.play(); if (pi && pi['catch']) { pi['catch'](function () {}); }
+        igorAudio.pause(); igorAudioUnlocked = true;
       }
     } catch (e) {}
     // Синтез речи тоже нужно «разбудить» касанием — один раз, беззвучной фразой
@@ -1287,22 +1304,34 @@ window.onerror = function (msg, url, line) {
   if (bookState) { curBook = bookState.id; curCh = bookState.ch || 0; }
   renderBooks(); renderPlayer(); fetchBooks(); setInterval(fetchBooks, 24 * 3600000);
   applyQuote();
-  /* ---------- Помощник (ProxyAPI, OpenAI-совместимый API) ---------- */
-  // Ключ хранится только на этом устройстве (kt_asst_key) и НЕ входит в синхронизацию гиста.
+  /* ---------- Игорь (общий с колонкой: сервер igor-brain; запасной путь — ProxyAPI) ---------- */
+  // Адрес и код сервера, как и ключ ProxyAPI, хранятся только на этом устройстве и НЕ входят в синхронизацию гиста.
   var asstCfg = load('kt_asst', { model: 'deepseek/deepseek-v3.2', url: 'https://openai.api.proxyapi.ru/v1', voice: true });
   var asstKey = '';
   try { asstKey = localStorage.getItem('kt_asst_key') || ''; } catch (e) {}
+  var igorHost = load('kt_igor_host', ''), igorKey = load('kt_igor_key', '');
+  // «igor.example.org», «https://igor.example.org/v1/» → «https://igor.example.org»
+  function igorBase(h) {
+    h = trim(h).replace(/\/+$/, '').replace(/\/v1$/, '');
+    return h ? 'https://' + h.replace(/^https?:\/\//i, '') : '';
+  }
+  function asstReady() { return igorHost ? !!igorKey : !!asstKey; }
   var asstHist = load('kt_asst_hist', []);
   var asstBusy = false, asstLastReply = '';
 
   window.openAsst = function () {
+    $('igorHost').value = igorHost; $('igorKey').value = igorKey; $('igorTestOut').innerHTML = '';
     $('asstKey').value = asstKey;
     $('asstModel').value = asstCfg.model || 'deepseek/deepseek-v3.2';
     $('asstUrl').value = asstCfg.url || 'https://openai.api.proxyapi.ru/v1';
     $('asstVoice').checked = asstCfg.voice !== false;
+    $('asstMore').style.display = asstKey && !igorHost ? '' : 'none';
     $('asstModal').className = 'modal on';
   };
+  window.asstMore = function () { var el = $('asstMore'); el.style.display = el.style.display === 'none' ? '' : 'none'; };
   window.saveAsst = function () {
+    igorHost = trim($('igorHost').value); igorKey = trim($('igorKey').value);
+    save('kt_igor_host', igorHost); save('kt_igor_key', igorKey);
     asstKey = trim($('asstKey').value);
     try { localStorage.setItem('kt_asst_key', asstKey); } catch (e) {}
     asstCfg = {
@@ -1311,9 +1340,30 @@ window.onerror = function (msg, url, line) {
       voice: $('asstVoice').checked
     };
     save('kt_asst', asstCfg);
-    closeModals(); renderAsstHint();
+    closeModals(); renderAsstHint(); igorShared = null; igorShare();
   };
-  function renderAsstHint() { if ($('asstHint')) { $('asstHint').style.display = asstKey ? 'none' : ''; } }
+  function renderAsstHint() { if ($('asstHint')) { $('asstHint').style.display = asstReady() ? 'none' : ''; } }
+  // Проверка связи: просим у сервера список того, что Игорь помнит
+  window.igorTest = function () {
+    var base = igorBase($('igorHost').value), key = trim($('igorKey').value), x;
+    function out(t) { $('igorTestOut').innerHTML = esc(t); }
+    if (!base) { out('впишите адрес'); return; }
+    out('проверяю…');
+    try {
+      x = new XMLHttpRequest(); x.open('GET', base + '/memory', true); x.timeout = 20000;
+      x.setRequestHeader('Authorization', 'Bearer ' + key);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        if (x.status === 200) {
+          var n = 0; try { n = (JSON.parse(x.responseText) || []).length; } catch (e) {}
+          out('✓ связь есть, Игорь помнит фактов: ' + n);
+        } else if (x.status === 401) { out('✕ сервер отвечает, но код не подходит');
+        } else if (!x.status) { out('✕ нет связи: сервер выключен, адрес с ошибкой или iPad не принял сертификат');
+        } else { out('✕ ошибка сервера (' + x.status + ')'); }
+      };
+      x.send();
+    } catch (e) { out('✕ адрес не открывается'); }
+  };
 
   function asstEsc(t) { return esc(t).replace(/\n/g, '<br>'); }
   function renderAsstLog() {
@@ -1321,25 +1371,51 @@ window.onerror = function (msg, url, line) {
     for (k = 0; k < asstHist.length; k++) {
       var m = asstHist[k], you = m.role === 'user';
       html += '<div style="margin:6px 0"><div class="lbl" style="color:' + (you ? '#5ff3ff' : '#ffb347') + '">' +
-        (you ? 'Вы' : 'Помощник') + '</div><div class="rtext">' + asstEsc(m.content) + '</div></div>';
+        (you ? 'Вы' : 'Игорь') + '</div><div class="rtext">' + asstEsc(m.content) + '</div></div>';
     }
-    if (asstBusy) { html += '<div class="lbl">помощник думает…</div>'; }
+    if (asstBusy) { html += '<div class="lbl">Игорь думает…</div>'; }
     var el = $('asstLog'); if (!el) { return; }
     el.innerHTML = html || '<div class="empty">&gt; спросите что-нибудь: про заметки, даты или «включи рассказ»_</div>';
     el.scrollTop = el.scrollHeight;
   }
 
-  function asstContext() {
-    var now = mskNow(), s = 'Сейчас (Москва): ' + ymd(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '.\n', k;
+  function asstNotes() {
+    var s = '', k;
     if (notes.length) { s += '\nЗаметки хозяйки:\n'; for (k = 0; k < notes.length; k++) { s += '- ' + String(notes[k].text).replace(/\n/g, ' ') + '\n'; } }
     if (rems.length) { s += '\nНапоминания:\n'; for (k = 0; k < rems.length; k++) { s += '- ' + rems[k].time + ' ' + rems[k].text + (rems[k].daily ? ' (каждый день)' : '') + '\n'; } }
     if (dates.length) { s += '\nВажные даты:\n'; for (k = 0; k < dates.length; k++) { s += '- ' + dates[k].date + ' ' + dates[k].text + (dates[k].yearly ? ' (ежегодно)' : '') + '\n'; } }
+    return s;
+  }
+  // Чтобы Игорь в колонке тоже знал записи с экрана: отправляем их на сервер, когда они изменились.
+  // Пустой список не отправляем, чтобы новое устройство без записей не стёрло то, что уже есть.
+  var igorShared = null, igorSharing = false;
+  function igorShare() {
+    var s = asstNotes(), x;
+    if (!igorHost || !igorKey || !s || s === igorShared || igorSharing) { return; }
+    try {
+      x = new XMLHttpRequest(); x.open('POST', igorBase(igorHost) + '/context', true); x.timeout = 20000;
+      x.setRequestHeader('Content-Type', 'text/plain; charset=utf-8'); x.setRequestHeader('Authorization', 'Bearer ' + igorKey);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        igorSharing = false;
+        if (x.status >= 200 && x.status < 300) { igorShared = s; }
+      };
+      igorSharing = true; x.send('Записи с кухонного экрана:\n' + s);
+    } catch (e) { igorSharing = false; }
+  }
+
+  function asstContext() {
+    var now = mskNow(), s = 'Сейчас (Москва): ' + ymd(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '.\n', k;
+    s += asstNotes();
     var list = allBooks();
     if (list.length) { s += '\nАудиокниги и рассказы (номер — чтобы включить):\n'; for (k = 0; k < list.length; k++) { s += (k + 1) + '. ' + list[k].t + ' — ' + list[k].a + '\n'; } }
     return s;
   }
   function asstSystem() {
-    return 'Ты — добрый кухонный голосовой помощник на планшете у хозяйки Регины. Ты НЕ Алиса. Отвечай по-русски, коротко, живым тёплым языком без канцелярита — ответ читается вслух. Ты знаешь её заметки, напоминания, важные даты и список аудиокниг (ниже). Если она просит включить рассказ или книгу — выбери подходящий номер из списка и добавь В САМОМ КОНЦЕ ответа отдельной строкой тег строго в виде @@PLAY:n@@ (n — номер из списка). Не придумывай книги, которых нет в списке. Если это обычный вопрос или беседа — тег не добавляй.\n\n' + asstContext();
+    // Характер и память добавляет сервер; без сервера характер задаём здесь.
+    var who = igorHost ? 'Сейчас Регина пишет тебе через кухонный экран (планшет на кухне).' :
+      'Тебя зовут Игорь, ты домашний помощник Регины; сейчас она пишет тебе через кухонный экран. Характер — как у Игоря из фильма «Виктор Франкенштейн» (2015): преданный, но не раболепный; наблюдательный самоучка, любит механику и анатомию; мягкий, скромный, с тихим юмором и самоиронией; со своей совестью — о плохой идее спокойно скажешь, но решает Регина. Между разговорами ты пока ничего не запоминаешь; если просят запомнить, честно скажи об этом и предложи записать в заметки.';
+    return who + ' Отвечай по-русски, коротко, живым тёплым языком без канцелярита — ответ читается вслух. Ты знаешь её заметки, напоминания, важные даты и список аудиокниг (ниже). Если она просит включить рассказ или книгу — выбери подходящий номер из списка и добавь В САМОМ КОНЦЕ ответа отдельной строкой тег строго в виде @@PLAY:n@@ (n — номер из списка). Не придумывай книги, которых нет в списке. Если это обычный вопрос или беседа — тег не добавляй.\n\n' + asstContext();
   }
 
   function asstPush(role, content) {
@@ -1349,6 +1425,41 @@ window.onerror = function (msg, url, line) {
   }
   function asstFail(msg) { asstBusy = false; asstPush('assistant', '\u26A0 ' + msg); renderAsstLog(); }
 
+  // Голос Игоря — тот же, что в колонке: звук делает сервер. Если не вышло — читает сам iPad.
+  // Когда играет книга, второй <audio> её остановил бы, поэтому тогда тоже читает iPad.
+  var igorSpeech = 0;
+  function b64(buf) {
+    var a = new Uint8Array(buf), s = '', i;
+    for (i = 0; i < a.length; i += 8192) { s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); }
+    return btoa(s);
+  }
+  function igorSay(text, bookSoon) {
+    var my = ++igorSpeech, done = false, x;
+    function fallback() { if (!done && my === igorSpeech) { done = true; speak(text); } }
+    try { if (igorAudio) { igorAudio.pause(); } } catch (e) {}
+    try { if (window.speechSynthesis) { window.speechSynthesis.cancel(); } } catch (e) {}
+    if (!igorHost || !igorKey || !igorAudio || bookSoon || !$('audio').paused) { fallback(); return; }
+    try {
+      x = new XMLHttpRequest(); x.open('POST', igorBase(igorHost) + '/v1/audio/speech', true);
+      x.responseType = 'arraybuffer'; x.timeout = 30000;
+      x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('Authorization', 'Bearer ' + igorKey);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4 || my !== igorSpeech) { return; }
+        if (x.status !== 200 || !x.response || !$('audio').paused) { fallback(); return; }
+        try {
+          var started = false;
+          igorAudio.onplaying = function () { started = true; };
+          igorAudio.onerror = fallback;
+          igorAudio.src = 'data:audio/mpeg;base64,' + b64(x.response);
+          var pr = igorAudio.play(); if (pr && pr['catch']) { pr['catch'](fallback); }
+          setTimeout(function () { if (!started && my === igorSpeech) { try { igorAudio.pause(); } catch (e) {} fallback(); } }, 4000);
+        } catch (e) { fallback(); }
+      };
+      x.send(JSON.stringify({ model: 'openai/gpt-4o-mini-tts', voice: 'onyx', input: text, response_format: 'mp3', speed: 1.25,
+        instructions: 'Говори по-русски тёплым мужским голосом, бодро и заметно быстрее обычного, без пауз между фразами.' }));
+    } catch (e) { fallback(); }
+  }
+
   function asstReceive(txt) {
     asstBusy = false;
     var m = txt.match(/@@PLAY:(\d+)@@/);
@@ -1357,7 +1468,7 @@ window.onerror = function (msg, url, line) {
     asstLastReply = clean;
     asstPush('assistant', clean);
     renderAsstLog();
-    if (asstCfg.voice !== false) { try { speak(clean); } catch (e) {} }
+    if (asstCfg.voice !== false) { igorSay(clean, !!m); }
     if (m) {
       var n = parseInt(m[1], 10) - 1, list = allBooks();
       if (n >= 0 && n < list.length) {
@@ -1373,20 +1484,21 @@ window.onerror = function (msg, url, line) {
     if (asstBusy) { return; }
     var q = trim($('asstInput').value);
     if (!q) { return; }
-    if (!asstKey) { openAsst(); return; }
+    if (!asstReady()) { openAsst(); return; }
     $('asstInput').value = '';
     asstPush('user', q);
     asstBusy = true; renderAsstLog();
 
     var msgs = [{ role: 'system', content: asstSystem() }];
     var start = Math.max(0, asstHist.length - 16), k;
-    for (k = start; k < asstHist.length; k++) { msgs.push({ role: asstHist[k].role, content: asstHist[k].content }); }
+    for (k = start; k < asstHist.length; k++) { if (asstHist[k].content.charAt(0) === '\u26A0') { continue; } msgs.push({ role: asstHist[k].role, content: asstHist[k].content }); }
     var body = JSON.stringify({ model: asstCfg.model, messages: msgs, temperature: 0.7, max_tokens: 600 });
-    var url = String(asstCfg.url || '').replace(/\/+$/, '') + '/chat/completions';
+    var url = igorHost ? igorBase(igorHost) + '/v1/chat/completions' : String(asstCfg.url || '').replace(/\/+$/, '') + '/chat/completions';
+    var auth = igorHost ? igorKey : asstKey;
 
     var x;
     try { x = new XMLHttpRequest(); x.open('POST', url, true); } catch (e) { asstFail('не удалось открыть соединение'); return; }
-    try { x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('Authorization', 'Bearer ' + asstKey); } catch (e) {}
+    try { x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('Authorization', 'Bearer ' + auth); } catch (e) {}
     x.onreadystatechange = function () {
       if (x.readyState !== 4) { return; }
       if (x.status === 200) {
@@ -1394,9 +1506,9 @@ window.onerror = function (msg, url, line) {
         try { var r = JSON.parse(x.responseText); txt = r.choices && r.choices[0] && r.choices[0].message ? r.choices[0].message.content : ''; } catch (e) {}
         if (txt) { asstReceive(txt); } else { asstFail('пустой ответ от сервиса'); }
       } else if (!x.status || x.status === 0) {
-        asstFail('нет связи с сервисом. Возможно, старый браузер iPad его не открывает или мешает защита браузера (CORS). Это проверим отдельно.');
+        asstFail(igorHost ? 'нет связи с сервером Игоря. Откройте «\u2699 Настройка» и нажмите «Проверить связь».' : 'нет связи с ProxyAPI. Возможно, старый браузер iPad его не открывает.');
       } else if (x.status === 401) {
-        asstFail('ключ не подходит (401). Впишите ключ заново в «\u2699 Ключ».');
+        asstFail((igorHost ? 'код' : 'ключ') + ' не подходит (401). Впишите заново в «\u2699 Настройка».');
       } else if (x.status === 402 || x.status === 403) {
         asstFail('сервис отклонил запрос (' + x.status + '). Чаще всего это пустой баланс ProxyAPI.');
       } else {
@@ -1406,7 +1518,7 @@ window.onerror = function (msg, url, line) {
     };
     try { x.send(body); } catch (e) { asstFail('не удалось отправить запрос'); }
   };
-  window.asstSpeakLast = function () { try { window.unlockAudio(); } catch (e) {} if (asstLastReply) { try { speak(asstLastReply); } catch (e) {} } };
+  window.asstSpeakLast = function () { try { window.unlockAudio(); } catch (e) {} if (asstLastReply) { igorSay(asstLastReply, false); } };
   window.asstClear = function () { asstHist = []; save('kt_asst_hist', asstHist); renderAsstLog(); };
 
   showTab(tab); renderNotes(); renderTimers(); renderNews(); tick2(); renderWeather(); renderAsstLog(); renderAsstHint();
@@ -1415,6 +1527,7 @@ window.onerror = function (msg, url, line) {
   setInterval(tick, 500);
   if (sync && sync.token) { setSyncStatus('СИНХР…'); setTimeout(window.syncNow, 1500); }
   setInterval(window.syncNow, 60000);
+  setTimeout(igorShare, 5000); setInterval(igorShare, 60000); // записи — Игорю на сервер, если изменились
   setTimeout(window.fetchInbox, 3000);
   setInterval(window.fetchInbox, 5 * 60000); // входящие от Claude — раз в 5 минут
   fetchNews();
