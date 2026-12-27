@@ -259,7 +259,7 @@
 <div class="app">
   <!-- Левая колонка -->
   <div class="col left">
-    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v29 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
+    <div class="topline">БОРТОВОЙ КОМПЬЮТЕР «КУХНЯ-1» · v30 · <span id="syncState" onclick="openSync()" style="cursor:pointer;text-decoration:underline">СИНХР: ВЫКЛ</span> <span id="quoteOn" onclick="toggleQuote(event)" style="cursor:pointer;display:none"> · ❝ ЦИТАТА</span> <span class="blink">■</span></div>
     <div class="clock neon-a" id="clock">--:--<span class="sec"></span></div>
     <div class="date" id="date"></div>
     <div class="vvo" id="vvo"></div>
@@ -293,6 +293,13 @@
     </div>
 
     <div class="panel" id="panel-notes">
+      <div id="shopBox" style="display:none;margin-bottom:14px">
+        <div class="lbl" style="margin-bottom:6px">Покупки <span id="shopState"></span></div>
+        <div id="shopList"></div>
+        <form onsubmit="shopAdd(); return false" action="#">
+          <input type="text" id="shopInput" placeholder="Сыр, яйца, чай…" autocapitalize="sentences" style="width:62%;box-sizing:border-box"> <button type="submit" class="small">+ Добавить</button>
+        </form>
+      </div>
       <div id="notes"></div>
       <button class="primary" onclick="openNote(0)">+ Заметка</button>
     </div>
@@ -1340,7 +1347,7 @@ window.onerror = function (msg, url, line) {
       voice: $('asstVoice').checked
     };
     save('kt_asst', asstCfg);
-    closeModals(); renderAsstHint(); igorShared = null; igorShare();
+    closeModals(); renderAsstHint(); igorShared = null; igorShare(); shopPoll();
   };
   function renderAsstHint() { if ($('asstHint')) { $('asstHint').style.display = asstReady() ? 'none' : ''; } }
   // Проверка связи: просим у сервера список того, что Игорь помнит
@@ -1379,6 +1386,49 @@ window.onerror = function (msg, url, line) {
     el.scrollTop = el.scrollHeight;
   }
 
+  /* ---------- Покупки: общий с колонкой список, хранится на сервере Игоря ---------- */
+  // Раздел появляется во вкладке «Заметки», только если сервер настроен и умеет /shopping.
+  var shop = [], shopOk = false, shopSeq = 0;
+  function renderShop() {
+    var html = '', k;
+    $('shopBox').style.display = igorHost && shopOk ? '' : 'none';
+    for (k = 0; k < shop.length; k++) {
+      html += '<div class="item"><div class="grow"><div class="rtext">' + esc(shop[k].text) + '</div></div>' +
+        '<button class="small" onclick="shopDone(' + Number(shop[k].id) + ')">✓ Куплено</button></div>';
+    }
+    $('shopList').innerHTML = html || '<div class="empty">&gt; список пуст. Можно сказать: «Игорь, добавь в покупки молоко»_</div>';
+  }
+  // change — что изменить ({add:[…]}, {remove_ids:[…]}); без него просто читаем список
+  function shopSend(change, onFail) {
+    if (!igorHost || !igorKey) { shopOk = false; renderShop(); return; }
+    var my = ++shopSeq, x;
+    function failed() { if (change) { $('shopState').innerHTML = '· нет связи, не сохранилось'; if (onFail) { onFail(); } } }
+    try {
+      x = new XMLHttpRequest();
+      x.open(change ? 'POST' : 'GET', igorBase(igorHost) + '/shopping' + (change ? '' : '?t=' + Date.now()), true); x.timeout = 20000;
+      x.setRequestHeader('Authorization', 'Bearer ' + igorKey);
+      if (change) { x.setRequestHeader('Content-Type', 'application/json'); }
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        var list = null;
+        if (x.status === 200) { try { list = JSON.parse(x.responseText).items; } catch (e) {} }
+        if (!list) { failed(); if (my === shopSeq && x.status === 404) { shopOk = false; renderShop(); } return; }
+        if (my !== shopSeq) { return; } // уже отправлен более новый запрос — ждём его ответ
+        shop = list; shopOk = true; $('shopState').innerHTML = ''; renderShop();
+      };
+      x.send(change ? JSON.stringify(change) : null);
+    } catch (e) { failed(); }
+  }
+  function shopPoll() { shopSend(null); }
+  window.shopDone = function (id) { shopSend({ remove_ids: [id] }); };
+  window.shopAdd = function () {
+    var raw = trim($('shopInput').value), parts = raw.split(/[,\n]/), add = [], k;
+    for (k = 0; k < parts.length; k++) { if (trim(parts[k])) { add.push(trim(parts[k])); } }
+    if (!add.length) { return; }
+    $('shopInput').value = '';
+    shopSend({ add: add }, function () { if (!$('shopInput').value) { $('shopInput').value = raw; } });
+  };
+
   function asstNotes() {
     var s = '', k;
     if (notes.length) { s += '\nЗаметки хозяйки:\n'; for (k = 0; k < notes.length; k++) { s += '- ' + String(notes[k].text).replace(/\n/g, ' ') + '\n'; } }
@@ -1407,6 +1457,7 @@ window.onerror = function (msg, url, line) {
   function asstContext() {
     var now = mskNow(), s = 'Сейчас (Москва): ' + ymd(now) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '.\n', k;
     s += asstNotes();
+    if (shopOk) { s += '\nСписок покупок:\n'; for (k = 0; k < shop.length; k++) { s += '- ' + shop[k].text + '\n'; } if (!shop.length) { s += '(пусто)\n'; } }
     var list = allBooks();
     if (list.length) { s += '\nАудиокниги и рассказы (номер — чтобы включить):\n'; for (k = 0; k < list.length; k++) { s += (k + 1) + '. ' + list[k].t + ' — ' + list[k].a + '\n'; } }
     return s;
@@ -1415,7 +1466,8 @@ window.onerror = function (msg, url, line) {
     // Характер и память добавляет сервер; без сервера характер задаём здесь.
     var who = igorHost ? 'Сейчас Регина пишет тебе через кухонный экран (планшет на кухне).' :
       'Тебя зовут Игорь, ты домашний помощник Регины; сейчас она пишет тебе через кухонный экран. Характер — как у Игоря из фильма «Виктор Франкенштейн» (2015): преданный, но не раболепный; наблюдательный самоучка, любит механику и анатомию; мягкий, скромный, с тихим юмором и самоиронией; со своей совестью — о плохой идее спокойно скажешь, но решает Регина. Между разговорами ты пока ничего не запоминаешь; если просят запомнить, честно скажи об этом и предложи записать в заметки.';
-    return who + ' Отвечай по-русски, коротко, живым тёплым языком без канцелярита — ответ читается вслух. Ты знаешь её заметки, напоминания, важные даты и список аудиокниг (ниже). Если она просит включить рассказ или книгу — выбери подходящий номер из списка и добавь В САМОМ КОНЦЕ ответа отдельной строкой тег строго в виде @@PLAY:n@@ (n — номер из списка). Не придумывай книги, которых нет в списке. Если это обычный вопрос или беседа — тег не добавляй.\n\n' + asstContext();
+    return who + ' Отвечай по-русски, коротко, живым тёплым языком без канцелярита — ответ читается вслух. Ты знаешь её заметки, напоминания, важные даты и список аудиокниг (ниже). Если она просит включить рассказ или книгу — выбери подходящий номер из списка и добавь В САМОМ КОНЦЕ ответа отдельной строкой тег строго в виде @@PLAY:n@@ (n — номер из списка). Не придумывай книги, которых нет в списке. Если это обычный вопрос или беседа — тег не добавляй.' +
+      (shopOk ? ' Список покупок общий с колонкой. Если она просит что-то в него добавить, в самом конце ответа поставь отдельной строкой тег @@BUY:название@@ на каждый товар; если просит убрать или говорит, что уже купила, — @@BOUGHT:название@@ точно как в списке. Без тега список не изменится.' : '') + '\n\n' + asstContext();
   }
 
   function asstPush(role, content) {
@@ -1463,7 +1515,15 @@ window.onerror = function (msg, url, line) {
   function asstReceive(txt) {
     asstBusy = false;
     var m = txt.match(/@@PLAY:(\d+)@@/);
-    var clean = trim(txt.replace(/@@PLAY:\d+@@/g, ''));
+    var clean = trim(txt.replace(/@@PLAY:\d+@@/g, '').replace(/@@(BUY|BOUGHT):[^@]*@@/g, ''));
+    var tags = txt.match(/@@(BUY|BOUGHT):[^@]*@@/g) || [], buy = [], bought = [], k, i;
+    for (k = 0; k < tags.length; k++) {
+      var tm = tags[k].match(/@@(BUY|BOUGHT):([^@]*)@@/), what = trim(tm[2]);
+      if (!what) { continue; }
+      if (tm[1] === 'BUY') { buy.push(what); continue; }
+      for (i = 0; i < shop.length; i++) { if (shop[i].text.toLowerCase() === what.toLowerCase()) { bought.push(shop[i].id); } }
+    }
+    if (shopOk && (buy.length || bought.length)) { shopSend({ add: buy, remove_ids: bought }, function () { asstFail('список покупок не изменился: нет связи с сервером'); }); }
     if (!clean) { clean = 'Готово.'; }
     asstLastReply = clean;
     asstPush('assistant', clean);
@@ -1527,6 +1587,7 @@ window.onerror = function (msg, url, line) {
   setInterval(tick, 500);
   if (sync && sync.token) { setSyncStatus('СИНХР…'); setTimeout(window.syncNow, 1500); }
   setInterval(window.syncNow, 60000);
+  setTimeout(shopPoll, 2500); setInterval(shopPoll, 30000); // покупки — раз в 30 секунд
   setTimeout(igorShare, 5000); setInterval(igorShare, 60000); // записи — Игорю на сервер, если изменились
   setTimeout(window.fetchInbox, 3000);
   setInterval(window.fetchInbox, 5 * 60000); // входящие от Claude — раз в 5 минут
