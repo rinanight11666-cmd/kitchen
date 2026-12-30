@@ -3,11 +3,29 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $adb = Get-ChildItem "$env:LOCALAPPDATA\StationMiniRoot\tools" -Recurse -Filter adb.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
 $tvMac = 'b4-ad-a3-23-2c-2f'
 
+function Test-Tv($d) { return "$(& $adb -s $d shell pm path ru.kitchen.tv 2>$null)" -match 'package:' }
+function Get-TvIps { return @(arp -a | Where-Object { $_ -match $tvMac } | ForEach-Object { ($_.Trim() -split '\s+')[0] } | Select-Object -Unique) }
+
+# Работает и после перезапуска adb, и если у телевизора сменился адрес
 function Find-Tv {
-  $list = @(& $adb devices | Where-Object { $_ -match '^(\S+)\s+device$' } | ForEach-Object { ($_ -split '\s+')[0] })
-  $ip = arp -a | Where-Object { $_ -match $tvMac } | ForEach-Object { ($_.Trim() -split '\s+')[0] } | Select-Object -First 1
-  if ($ip -and $list -notcontains "${ip}:5555") { & $adb connect "${ip}:5555" | Out-Null; $list += "${ip}:5555" }
-  foreach ($d in $list) { if ("$(& $adb -s $d shell pm path ru.kitchen.tv 2>$null)" -match 'package:') { return $d } }
+  # первая команда сама запускает adb, если он не работал
+  $list = @(& $adb devices 2>$null | Where-Object { $_ -match '^(\S+)\s+device\s*$' } | ForEach-Object { ($_ -split '\s+')[0] })
+  foreach ($d in $list) { if (Test-Tv $d) { return $d } }
+  $ips = Get-TvIps
+  if (-not $ips) {
+    # компьютер давно не общался с телевизором: опрашиваем домашнюю сеть, чтобы узнать его адрес
+    $nets = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | Where-Object { "$_" -match '^192\.168\.' } | ForEach-Object { "$_" -replace '\.\d+$', '' } | Select-Object -Unique)
+    foreach ($n in $nets) {
+      $jobs = 1..254 | ForEach-Object { (New-Object Net.NetworkInformation.Ping).SendPingAsync("$n.$_", 700) }
+      try { [void][Threading.Tasks.Task]::WaitAll($jobs, 4000) } catch { }
+    }
+    $ips = Get-TvIps
+  }
+  foreach ($ip in $ips) {
+    & $adb disconnect "${ip}:5555" 2>$null | Out-Null   # убирает зависшее соединение именно с телевизором
+    & $adb connect "${ip}:5555" 2>$null | Out-Null
+    for ($i = 0; $i -lt 4; $i++) { if (Test-Tv "${ip}:5555") { return "${ip}:5555" }; Start-Sleep -Milliseconds 700 }
+  }
   return $null
 }
 
@@ -32,7 +50,7 @@ $ok.Add_Click({
     $extra += "--es $k '$v'"
   }
   if (-not $extra) { $msg.Text = 'Впиши хотя бы одно поле.'; return }
-  $msg.Text = 'Ищу телевизор…'; $f.Refresh()
+  $msg.Text = 'Ищу телевизор, это может занять до 20 секунд…'; $f.Refresh()
   if (-not $adb) { $msg.Text = 'Не нашла программу adb. Напиши об этом Claude.'; return }
   $tv = Find-Tv
   if (-not $tv) { $msg.Text = 'Телевизор не отвечает. Включи его и нажми ещё раз.'; return }
