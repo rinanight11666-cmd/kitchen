@@ -7,8 +7,11 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
@@ -177,11 +180,26 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
-        @JavascriptInterface public void keyboard() {
-            runOnUiThread(new Runnable() { @Override public void run() {
+        /** Касание точки страницы (доли ширины и высоты): поле получает фокус и открывается клавиатура. */
+        @JavascriptInterface public void tap(final float fx, final float fy) {
+            handler.post(new Runnable() { @Override public void run() {
                 web.requestFocus();
-                ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(web, 0);
+                float x = fx * web.getWidth(), y = fy * web.getHeight();
+                final long t = SystemClock.uptimeMillis();
+                touch(MotionEvent.ACTION_DOWN, t, t, x, y);
+                touch(MotionEvent.ACTION_UP, t, t + 50, x, y);
             } });
+            // запасной путь: к этому времени поле уже точно в фокусе
+            handler.postDelayed(new Runnable() { @Override public void run() {
+                ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(web, 0);
+            } }, 500);
+        }
+
+        private void touch(int action, long down, long at, float x, float y) {
+            MotionEvent e = MotionEvent.obtain(down, at, action, x, y, 0);
+            e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            web.dispatchTouchEvent(e);
+            e.recycle();
         }
     }
 }

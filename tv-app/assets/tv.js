@@ -19,6 +19,7 @@
     '.ticker .k,.quote .k{font-size:12px}.ticker .h,.quote .q{font-size:18px}' +
     '.note{width:176px;height:132px;font-size:16px}' +
     '.modal .box{width:760px}' +
+    '#syncState,#quoteOn{white-space:nowrap}.topline{letter-spacing:1px}' +
     '#ktRing{position:fixed;z-index:60;pointer-events:none;border:3px solid #fff27a;border-radius:6px;display:none;' +
     'box-shadow:0 0 16px rgba(255,242,122,.9),inset 0 0 8px rgba(255,242,122,.5)}';
   document.head.appendChild(css);
@@ -141,9 +142,10 @@
   }
   function press() {
     if (isText(cur)) {
-      cur.focus();
-      try { cur.setSelectionRange(cur.value.length, cur.value.length); } catch (e) {}
-      if (window.KitchenTV) { window.KitchenTV.keyboard(); }
+      // Настоящее касание поля: на одно только focus() из скрипта Android клавиатуру не показывает
+      var r = cur.getBoundingClientRect();
+      if (window.KitchenTV) { window.KitchenTV.tap((r.left + r.right) / 2 / window.innerWidth, (r.top + r.bottom) / 2 / window.innerHeight); }
+      else { cur.focus(); }
       return;
     }
     cur.click(); refresh();
